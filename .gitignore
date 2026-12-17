@@ -6,3 +6,5 @@
 /desktop.png
 /seed.json
 /README.md
+/_site/
+__pycache__/
