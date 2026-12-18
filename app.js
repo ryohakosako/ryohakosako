@@ -43,7 +43,7 @@ function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
  <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item,allTags(p)):
   `<img data-zoom referrerpolicy="no-referrer" src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
- ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span>${data.posts.some(x=>!x.page&&allTags(x).includes('支援'))?' <button class="tag" data-tag="支援">#支援</button>':''}</p>`:''}
+ ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span>${data.posts.some(x=>allTags(x).includes('支援'))?' <button class="tag" data-tag="支援">#支援</button>':''}</p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
  return `<a class="link" href="${url(l)}" target="_blank" rel="noopener">${esc(l)} ↗</a>${id?`<iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${id}" allowfullscreen></iframe>`:''}`
@@ -181,43 +181,49 @@ function cards(posts){
 }
 const currentPost=()=>data.posts.find(p=>p.id===location.hash.slice(1))
 const tagHash=t=>t?'#tag/'+encodeURIComponent(t):''
-let favorites=JSON.parse(localStorage.portalTags||'["アプリ","支援"]')
 function drawTags(){
- const counts=tagCounts(data.posts.filter(p=>!p.page))
- const matches=[...counts].filter(([t])=>t.toLowerCase().includes($('#findTag').value.replace(/^[#＃]+/,'').toLowerCase()))
- matches.sort(([a,x],[b,y])=>Number(favorites.includes(b))-Number(favorites.includes(a))||y-x||a.localeCompare(b,'ja'))
+ const matches=[...tagCounts(data.posts)]
+ matches.sort(([a,x],[b,y])=>y-x||a.localeCompare(b,'ja'))
  $('#tagList').innerHTML=`<button data-tag="">すべての投稿</button>`+matches.map(([t])=>
- `<div><button data-tag="${esc(t)}" class="${t===tag?'active':''}">#${esc(t)}</button>
- <button data-star="${esc(t)}" aria-label="${esc(t)}の固定切替">${favorites.includes(t)?'★':'☆'}</button></div>`).join('')
+ `<button data-tag="${esc(t)}" class="${t===tag?'active':''}">#${esc(t)}</button>
+`).join('')
 }
 $('#menu').onclick=()=>{drawTags();drawer.showModal()}
 $('#dismiss').onclick=()=>drawer.close()
 drawer.onclick=e=>{if(e.target.closest('a,[data-sync]')||e.clientX>drawer.getBoundingClientRect().right)drawer.close()}
-$('#findTag').oninput=drawTags
 $('#toggleView').onclick=e=>{
  list=!list
- e.target.textContent=list?'カードで表示':'リストで表示'
- drawer.close()
+ const button=e.currentTarget
+ button.classList.toggle('listMode',list)
+ button.title=list?'カードで表示':'リストで表示'
+ button.setAttribute('aria-label',button.title)
  render()
 }
 function render(){
- const posts=data.posts.filter(p=>!p.page)
+ const posts=data.posts
  const current=currentPost()
  tag=''
  if(location.hash.startsWith('#tag/'))try{tag=decodeURIComponent(location.hash.slice(5))}catch{}
- $('#pages').innerHTML=data.posts.filter(p=>p.page).map(p=>`<a href="#${p.id}">${esc(title(p))}</a>`).join('')+
- `${admin?'<button data-sync>GitHub に再送 ↑</button>':''}`
  if(current){
  const related=posts.filter(p=>p!==current&&allTags(p).some(t=>allTags(current).includes(t))).slice(0,3)
  main.innerHTML=`<a href="${tagHash(previousTag)||'#'}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
  return
  }
  previousTag=tag
- const words=q.value.trim().toLowerCase().split(/\s+/)
- const filtered=posts.filter(p=>(!tag||allTags(p).includes(tag))&&(!status||status===p.status)&&words.every(w=>[p.title,appName(p),p.body,...allTags(p).map(t=>'#'+t),...p.links].join(' ').toLowerCase().includes(w)))
+ const words=q.value.trim().normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
+ const filtered=posts.filter(p=>{
+  if(status&&status!==p.status)return false
+  const tags=allTags(p)
+  if(tag&&!tags.includes(tag))return false
+  if(!words.length)return true
+  const text=[p.title,appName(p),p.body,...tags,...p.links].join(' ').normalize('NFC').toLowerCase()
+  return words.every(w=>/^[#＃]./.test(w)
+   ?tags.some(t=>t.toLowerCase().startsWith(w.slice(1)))
+   :text.includes(w))
+ })
  const stamp=p=>kind(p)==='app'?info.get(p.id)?.updated:Date.parse(p.date)
  filtered.sort((a,b)=>{
-  if(a.pin!==b.pin)return Number(!!b.pin)-Number(!!a.pin)
+  if(!!a.pin!==!!b.pin)return Number(!!b.pin)-Number(!!a.pin)
   if(a.pin)return (a.pinOrder||1)-(b.pinOrder||1)
   const x=stamp(a),y=stamp(b)
   if(!Number.isFinite(x)||!Number.isFinite(y))return Number(Number.isFinite(y))-Number(Number.isFinite(x))
@@ -237,12 +243,8 @@ document.addEventListener('click',async e=>{
  if(!b)return
  const d=b.dataset
  if('tag'in d||b.matches('.brand')){
- drawer.close();q.value=status=$('#findTag').value=''
+ drawer.close();q.value=status=''
  location.hash=tagHash(d.tag||'');render();scrollTo(0,0)
- }
- if('star'in d){
- favorites=favorites.includes(d.star)?favorites.filter(t=>t!==d.star):[...favorites,d.star]
- localStorage.portalTags=JSON.stringify(favorites);drawTags()
  }
  if('copy'in d){try{await navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='コピー済み'}catch{b.textContent='コピー失敗'}}
  if('zoom'in d){const z=$('#zoom');z.innerHTML=`<img src="${b.src}">`;z.showModal();z.onclick=()=>z.close()}
