@@ -47,7 +47,7 @@ function detail(p){
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
  return `<a class="link" href="${url(l)}" target="_blank" rel="noopener">${esc(l)} ↗</a>${id?`<iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${id}" allowfullscreen></iframe>`:''}`
- }).join('')}<small>更新日　${date(p.updated)}</small></article>`
+ }).join('')}<small>投稿の更新日　${date(p.updated)}</small></article>`
 }
 
 const drawer=$('#drawer')
@@ -79,27 +79,53 @@ function appUrls(p){
 async function metadata(address){
  if(!address||url(address)==='#')return
  try{
-  const response=await fetch(address,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6500)})
+  const request=new URL(address)
+  request.searchParams.set('_portal',String(Date.now()))
+  const response=await fetch(request,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6500)})
   if(response.ok)return await response.json()
  }catch{}
 }
+let refreshing
+const refreshVisible=()=>{if(data&&!document.hidden)refreshApps()}
+setInterval(refreshVisible,5*60*1000)
+document.addEventListener('visibilitychange',refreshVisible)
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshVisible()})
+window.addEventListener('online',refreshVisible)
+
 async function refreshApps(){
  const snapshot=data
+ if(refreshing===snapshot)return
+ refreshing=snapshot
+ let changed=false
  const apps=snapshot.posts.filter(p=>kind(p)==='app'&&p.status==='public')
  await Promise.all(apps.map(async p=>{
   const {version,history}=appUrls(p)
   if(!version)return
   let nameUrl
   try{nameUrl=new URL('app-info.json',version).href}catch{return}
-  const [v,n]=await Promise.all([metadata(version),metadata(nameUrl)])
-  if(data!==snapshot)return
+  const old=info.get(p.id)
+  const v=await metadata(version)
   const valid=typeof v?.version==='string'&&v.version.trim()
-  info.set(p.id,{history,version:valid||'',name:typeof n?.name==='string'?n.name.trim():'',
-   updated:valid?Date.parse(v.updatedAt):NaN,day:typeof v?.updated==='string'?v.updated:''})
+  const n=old?.name&&old.source===version&&old.version===valid?old:await metadata(nameUrl)
+  if(data!==snapshot)return
+  const next={source:version,history,version:valid||'',name:typeof n?.name==='string'?n.name.trim():'',
+   updated:valid?Date.parse(v.updatedAt):NaN,day:typeof v?.updated==='string'?v.updated:''}
+  if(!old||Object.keys(next).some(key=>!Object.is(next[key],old[key]))){
+   info.set(p.id,next)
+   changed=true
+  }
  }))
  if(data!==snapshot)return
+ refreshing=null
+ if(!changed)return
  if(!currentPost())render()
- else if($('#appMeta'))$('#appMeta').innerHTML=appMeta(currentPost())
+ else{
+  const meta=main.querySelector('#appMeta')
+  if(meta)meta.innerHTML=appMeta(currentPost())
+  // Refresh related cards without interrupting videos in the article.
+  const related=main.querySelector('.cards')
+  if(related)related.outerHTML=cards([...related.children].map(el=>data.posts.find(p=>p.id===el.dataset.id)))
+ }
 }
 function versionLink(p){
  const v=info.get(p.id)
@@ -120,6 +146,7 @@ function cards(posts){
  ${!visual&&p.title?'<p>'+esc(excerpt)+'</p>':''}</div>
  ${p.pin?'<span class="pin" aria-label="固定" title="固定"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 2h12v2l-2 1v6l3 3v2h-6l-1 7-1-7H5v-2l3-3V5L6 4z"/></svg></span>':''}</a>
  <footer>
+ ${external?`<a class="details" href="#${p.id}" title="投稿の詳細" aria-label="${esc(appName(p))}の詳細">ⓘ</a>`:''}
  ${admin?`<button data-edit="${p.id}">${p.status==='public'?'編集':p.status==='draft'?'下書き':'非公開'}</button>`:''}
  ${versionLink(p)||(!external?tags(p):'')}</footer></div>`
  }).join('')}</div>`
@@ -170,9 +197,10 @@ function render(){
   if(!Number.isFinite(x)||!Number.isFinite(y))return Number(Number.isFinite(y))-Number(Number.isFinite(x))
   return y-x
  })
- main.innerHTML=`<div class="bar"><h1>${esc(tag?'#'+tag:'すべての投稿')}</h1>
+ main.innerHTML=`<div class="bar">${tag?'<h1>#'+esc(tag)+'</h1>':''}
  ${admin?'<select id="status"><option value="">全状態</option><option value="public">公開</option><option value="draft">下書き</option><option value="private">非公開</option></select>':''}
  </div>${filtered.length?cards(filtered):tag==='支援'&&!q.value?'<p>支援先は準備中です。</p>':'<p>該当する投稿はありません。</p>'}`
+ if(!tag&&!$('#status'))main.querySelector('.bar').remove()
  if(admin){$('#status').value=status;$('#status').onchange=e=>{status=e.target.value;render()}}
 }
 function home(){location.hash='';render()}

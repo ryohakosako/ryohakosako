@@ -15,7 +15,7 @@ header .wrap{height:78px;gap:20px}
 .search{margin:0 auto 0 5%;background:var(--bg);border-radius:12px;color:var(--muted);width:36%;padding-left:16px;border:1px solid var(--line)}
 .search input{border:none;background:none;width:100%;padding-left:0}
 #theme{font:22px/1 system-ui;padding:7px;width:38px}
-#theme{font-size:26px}
+#theme{font-size:24px;display:grid;place-items:center;padding:5px}
 .layout{gap:4%;padding-top:34px;padding-bottom:80px}
 main{min-width:0;flex:1}
 .bar{margin:0 0 24px;gap:5px;flex-wrap:wrap}
@@ -132,3 +132,9 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 #local{gap:8px;font-size:13px}#local .primary{padding:6px;font-size:13px}
 }
 @media(max-width:355px){.cards:not(.list){grid-template-columns:repeat(2,minmax(0,1fr))}.version{font-size:10px}footer{gap:3px;inset-inline:6px}.bar h1{width:100%}}
+
+@media(max-width:400px){header .wrap{gap:4px}.brand{font-size:16px}#theme{width:32px;padding:3px}#local{gap:5px}}
+@media(max-width:359px){.brand svg{display:none}.brand{font-size:14px}}
+
+.card footer a.details{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;padding:0;font:17px/1 system-ui;color:var(--green)}
+.cards:not(.list) .card:has(.art,img) footer a.details{color:white;padding:0;border-radius:50%}
