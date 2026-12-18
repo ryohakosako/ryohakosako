@@ -16,7 +16,7 @@ export async function refresh(posts,old,{daily=false,now=new Date(),shoot=captur
  const plan=[]
  for(const p of posts){
   const url=p.links[0]
-  if(p.status!=='public'||!url||manual(p)||!allowed(url,p.approvedLink))continue
+  if(p.status!=='public'||!url||manual(p)||!allowed(url))continue
   const days=interval(p.shotDays)
   const last=previous.get(p.id)
   const seed=p.shot
@@ -35,7 +35,7 @@ export async function refresh(posts,old,{daily=false,now=new Date(),shoot=captur
   if(due){
    if(!seen.has(url)){
     try{
-     const frame=await shoot(url,p.approvedLink)
+     const frame=await shoot(url)
      if(digest(frame)===splashHash)throw Error('Splash screen')
      seen.set(url,frame)
     }

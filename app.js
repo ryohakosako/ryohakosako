@@ -95,7 +95,7 @@ const shotRecords=new Map()
 const localPortal=['127.0.0.1','localhost'].includes(location.hostname)
 function shotFor(p){
  const link=p.links?.[0]
- if(!link||!portalShots.allowed(link,p.approvedLink)||portalShots.manual(p))return
+ if(!link||!portalShots.allowed(link)||portalShots.manual(p))return
  const live=shotRecords.get(p.id)
  if(live?.url===link&&(!p.shot||Date.parse(live.at)>=Date.parse(p.shot.at))){
   return {...live,src:(localPortal?portalShots.base:'')+'shots/'+live.hash+'.webp'}
