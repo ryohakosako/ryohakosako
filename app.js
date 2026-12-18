@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), main=$('main'),q=$('#q')
 const admin=location.pathname.endsWith('/admin')
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const url=s=>/^https?:\/\/\S+$/i.test(s)?esc(s):'#'
+const url=s=>/^https?:\/\/\S+$/i.test(s)?esc(s):''
 const date=s=>new Date(s).toLocaleDateString('sv-SE').replaceAll('-','.')
 const title=p=>p.title||plainBody(p).slice(0,42)||p.links[0]||'画像'
 const pic=(v,small=false)=>typeof v==='string'?(admin?'private/':'images/')+v+(small?'-s':'')+'.webp':v[small?'small':'full']
@@ -25,8 +25,8 @@ function markdown(body,selected){
  let h=line.match(/^(#{1,4}) /)
  let txt=esc(line.slice(h?h[0].length:0)).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')
  txt=txt.replace(/\[([^\]]+)\]\((https?:\/\/[^\s<>"]+)\)|(https?:\/\/[^\s<>"]+)/gi,(_,label,a,b)=>`<a href="${a||b}" target="_blank" rel="noopener">${label||b}</a>`)
- txt=txt.replace(/<a .*?<\/a>|<code>.*?<\/code>|<[^>]+>|\[([^\]<>]+)\]\(#([a-zA-Z0-9_-]+)\)|(^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu,
-  (m,label,id,gap,t)=>id?`<a href="#${id}">${label}</a>`:t&&selected.includes(t)?`${gap}<button class="tag" data-tag="${t}">#${t}</button>`:m)
+ txt=txt.replace(/<a .*?<\/a>|<code>.*?<\/code>|<[^>]+>|\[([^\]<>]+)\]\((?:#|\?post=)([a-zA-Z0-9_-]+)\)|(^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu,
+  (m,label,id,gap,t)=>id?`<a data-route href="${postPath(id)}">${label}</a>`:t&&selected.includes(t)?`${gap}<button class="tag" data-tag="${t}">#${t}</button>`:m)
  return h?'<h3>'+txt+'</h3>':'<div>'+(txt||'<br>')+'</div>'
  }).join('')
  }).join('')
@@ -123,7 +123,7 @@ function thumbnail(p){
  return first.remote||pic(first.value,true)
 }
 function appUrls(p){
- if(kind(p)!=='app'||url(p.links[0])==='#')return {}
+ if(kind(p)!=='app'||!url(p.links[0]))return {}
  try{
   const base=new URL(p.links[0])
   if(!base.pathname.endsWith('/')&&!base.pathname.split('/').pop().includes('.'))base.pathname+='/'
@@ -131,7 +131,7 @@ function appUrls(p){
  }catch{return {}}
 }
 async function metadata(address){
- if(!address||url(address)==='#')return
+ if(!address||!url(address))return
  try{
   const request=new URL(address)
   request.searchParams.set('_portal',String(Date.now()))
@@ -190,23 +190,45 @@ function versionLink(p){
 function cards(posts){
  return `<div class="cards ${list?'list':''}">${posts.map(p=>{
  const cover=thumbnail(p)
- const external=!!p.links[0]&&url(p.links[0])!=='#'
- const href=external?url(p.links[0]):'#'+p.id
+ const external=!!url(p.links[0])
+ const href=external?url(p.links[0]):postPath(p.id)
  const visual=cover?`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(cover)}" alt="">`:''
  const excerpt=plainBody(p).replace(/^```\w*\s*/,'').slice(0,110)
  return `<div class="card" data-id="${p.id}">
- <a class="face" href="${href}" ${external?'target="_blank" rel="noopener noreferrer"':''}>
+ <a class="face" href="${href}" ${external?'target="_blank" rel="noopener noreferrer"':'data-route'}>
  ${visual}<div class="content"><h2>${esc(appName(p))}</h2>
  ${!visual&&p.title?'<p>'+esc(excerpt)+'</p>':''}</div>
  ${p.pin?'<span class="pin" aria-label="固定" title="固定"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 2h12v2l-2 1v6l3 3v2h-6l-1 7-1-7H5v-2l3-3V5L6 4z"/></svg></span>':''}</a>
  <footer>
- ${external?`<a class="details" href="#${p.id}" title="投稿の詳細" aria-label="${esc(appName(p))}の詳細">ⓘ</a>`:''}
+ ${external?`<a class="details" data-route href="${postPath(p.id)}" title="投稿の詳細" aria-label="${esc(appName(p))}の詳細">ⓘ</a>`:''}
  ${admin?`<button data-edit="${p.id}">${data.pending.includes(p.id)?'未送信・':""}${p.status==='public'?'編集':p.status==='draft'?'下書き':'非公開'}</button>`:''}
  ${versionLink(p)||(!external?tags(p):'')}</footer></div>`
  }).join('')}</div>`
 }
-const currentPost=()=>data.posts.find(p=>p.id===location.hash.slice(1))
-const tagHash=t=>t?'#tag/'+encodeURIComponent(t):''
+const rootPath=location.pathname
+const postPath=id=>rootPath+'?post='+encodeURIComponent(id)
+const tagPath=name=>rootPath+(name?'?tag='+encodeURIComponent(name):'')
+const currentPost=()=>{
+ const id=new URLSearchParams(location.search).get('post')
+ return id?data.posts.find(p=>p.id===id):undefined
+}
+$('.brand').href=rootPath
+// Convert old bookmarks without adding a second entry to browser history.
+function normalizeBookmark(){
+ if(!location.href.includes('#'))return
+ const fragment=location.hash.slice(1)
+ let path=rootPath+location.search
+ if(fragment)try{
+  path=fragment.startsWith('tag/')?tagPath(decodeURIComponent(fragment.slice(4))):postPath(decodeURIComponent(fragment))
+ }catch{}
+ history.replaceState(history.state,'',path)
+}
+normalizeBookmark()
+function navigate(path){
+ if(location.pathname+location.search!==path)history.pushState(null,'',path)
+ if(data)render()
+ scrollTo(0,0)
+}
 function drawTags(){
  const counts=tagCounts(data.posts)
  if(!counts.has('支援'))counts.set('支援',0)
@@ -230,17 +252,16 @@ $('#toggleView').onclick=e=>{
 function render(){
  const posts=data.posts
  const current=currentPost()
- tag=''
- if(location.hash.startsWith('#tag/'))try{tag=decodeURIComponent(location.hash.slice(5))}catch{}
+ tag=new URLSearchParams(location.search).get('tag')||''
  if(current){
  const related=posts.filter(p=>p!==current&&allTags(p).some(t=>allTags(current).includes(t))).slice(0,3)
- main.innerHTML=`<a href="${tagHash(previousTag)||'#'}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">${data.pending.includes(current.id)?"未送信・":""}編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
+ main.innerHTML=`<a data-route href="${tagPath(previousTag)}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">${data.pending.includes(current.id)?"未送信・":""}編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
  return
  }
  previousTag=tag
  const words=q.value.trim().normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
  const filtered=posts.filter(p=>{
-  if(status&&status!==p.status)return false
+  if(status==='missingShot'?(!p.links[0]||thumbnail(p)):status&&status!==p.status)return false
   const tags=allTags(p)
   if(tag&&!tags.includes(tag))return false
   if(!words.length)return true
@@ -258,21 +279,35 @@ function render(){
   return y-x
  })
  main.innerHTML=`<div class="bar">${tag?'<h1>#'+esc(tag)+'</h1>':''}
- ${admin?'<select id="status"><option value="">全状態</option><option value="public">公開</option><option value="draft">下書き</option><option value="private">非公開</option></select>':''}
+ ${admin?'<select id="status"><option value="">全状態</option><option value="public">公開</option><option value="draft">下書き</option><option value="private">非公開</option><option value="missingShot">リンク画像なし</option></select>':''}
  </div>${filtered.length?cards(filtered):tag==='支援'&&!q.value&&!status?'<p>支援先は準備中です。</p>':'<p>該当する投稿はありません。</p>'}`
  if(!tag&&!$('#status'))main.querySelector('.bar').remove()
  if(admin){$('#status').value=status;$('#status').onchange=e=>{status=e.target.value;render()}}
 }
-function home(){location.hash='';render()}
-q.oninput=()=>{if(currentPost())location.hash=tagHash(previousTag);render()}
-window.onhashchange=()=>{render();scrollTo(0,0)}
+function home(){navigate(rootPath)}
+q.oninput=()=>{if(currentPost())navigate(tagPath(previousTag));else render()}
+function restoreRoute(){
+ normalizeBookmark()
+ if(data)render()
+ scrollTo(0,0)
+}
+window.onpopstate=restoreRoute
+window.onhashchange=restoreRoute
 document.addEventListener('click',async e=>{
- const b=e.target.closest('button,img,.brand')
+ const link=e.target.closest('a.brand,a[data-route]')
+ if(link){
+  if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+  e.preventDefault()
+  if(link.matches('.brand')){drawer.close();q.value=status=''}
+  navigate(link.pathname+link.search)
+  return
+ }
+ const b=e.target.closest('button,img')
  if(!b)return
  const d=b.dataset
- if('tag'in d||b.matches('.brand')){
- drawer.close();q.value=status=''
- location.hash=tagHash(d.tag||'');render();scrollTo(0,0)
+ if('tag'in d){
+  drawer.close();q.value=status=''
+  navigate(tagPath(d.tag))
  }
  if('copy'in d){try{await navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='コピー済み'}catch{b.textContent='コピー失敗'}}
  if('zoom'in d){const z=$('#zoom');z.innerHTML=`<img src="${b.src}">`;z.showModal();z.onclick=()=>z.close()}
