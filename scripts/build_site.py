@@ -63,9 +63,12 @@ def build(root, entries):
             value = json.dumps(value, ensure_ascii=False, indent=2).encode()
         dest.write_bytes(value)
 
-    for name in ['logo.png', 'style.css', 'changelog/index.html',
+    for name in ['logo.png', 'favicon.png', 'style.css', 'changelog/index.html',
                  'changelog/script.js', 'changelog/style.css']:
-        write(name, read(name))
+        content = read(name)
+        if name == 'changelog/index.html':
+            content = content.replace(b'</head>', b'<link rel="icon" type="image/png" href="../favicon.png">\n</head>')
+        write(name, content)
 
     current = entries[0]
     index = read('index.html').decode()
