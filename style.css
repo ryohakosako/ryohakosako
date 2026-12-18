@@ -113,7 +113,7 @@ footer button,.tag{padding:0;font-size:12px;color:var(--green)}
 .list .card p{-webkit-line-clamp:1;margin:4px 0}
 article{max-width:920px;margin-inline:auto}
 #pinOrder{width:72px}
-#appSettings input{width:100%;margin-block:5px}
+#appSettings input:not([type=checkbox]){width:100%;margin-block:5px}
 @media(max-width:760px){
 header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 .brand{font-size:19px;gap:6px}.brand img{width:22px;height:29px}
@@ -149,3 +149,20 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 .media-tools button:hover{background:#ffffff35}
 #appSettings{margin-bottom:8px}
 #fields{position:relative}
+
+#tagField{display:flex;align-items:center;flex-wrap:wrap;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin:12px 0;cursor:text}
+#tagField:focus-within{border-color:var(--green)}
+#chips{display:contents}
+#chips span{display:inline-flex;max-width:100%;background:var(--mint);border-radius:10px}
+#chips button:first-child{min-width:0;padding-right:2px}
+#chips button:hover{text-decoration:underline}
+.tagEdit{display:flex;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.tagEdit span{flex:1;min-width:0;overflow-wrap:anywhere}
+.tagEdit button:last-child{color:#d65353}
+#chips button{background:var(--mint);color:var(--green);font-size:13px;padding:4px 9px;overflow-wrap:anywhere}
+#tags{flex:1;min-width:min(100%,145px);border:0;outline:none;padding:4px}
+#suggestions{flex-basis:100%;max-height:140px;overflow:auto;border-top:1px solid var(--line);padding-top:5px;overscroll-behavior:contain}
+#suggestions button{display:block;width:100%;text-align:left;font-weight:500;padding:6px 8px;overflow-wrap:anywhere}
+#suggestions [aria-selected=true]{background:var(--mint);color:var(--green)}
+#appSettings summary{cursor:pointer;color:var(--muted)}
+#appSettings:not(:has(:checked)) input:not([type=checkbox]){display:none}

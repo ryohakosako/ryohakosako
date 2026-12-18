@@ -5,7 +5,7 @@ const url=s=>/^https?:\/\/\S+$/i.test(s)?esc(s):'#'
 const date=s=>new Date(s).toLocaleDateString('sv-SE').replaceAll('-','.')
 const title=p=>p.title||plainBody(p).slice(0,42)||p.links[0]||'画像'
 const pic=(v,small=false)=>typeof v==='string'?(admin?'private/':'images/')+v+(small?'-s':'')+'.webp':v[small?'small':'full']
-let data,cat='',tag='',previousTag='',list=false,status=''
+let data,tag='',previousTag='',list=false,status=''
 function theme(t){
  document.documentElement.dataset.theme=t
  $('#theme').textContent=t==='dark'?'☀':'☾'
@@ -13,7 +13,7 @@ function theme(t){
 }
 theme(localStorage.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))
 $('#theme').onclick=()=>theme(localStorage.theme==='dark'?'light':'dark')
-function markdown(body){
+function markdown(body,selected){
  return body.split('```').map((part,i)=>{
  if(i%2){
  const code=part.replace(/^[\w+#.-]*\r?\n/,'')
@@ -26,7 +26,7 @@ function markdown(body){
  let txt=esc(line.slice(h?h[0].length:0)).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')
  txt=txt.replace(/\[([^\]]+)\]\((https?:\/\/[^\s<>"]+)\)|(https?:\/\/[^\s<>"]+)/gi,(_,label,a,b)=>`<a href="${a||b}" target="_blank" rel="noopener">${label||b}</a>`)
  txt=txt.replace(/<a .*?<\/a>|<code>.*?<\/code>|<[^>]+>|\[([^\]<>]+)\]\(#([a-zA-Z0-9_-]+)\)|(^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu,
-  (m,label,id,gap,t)=>id?`<a href="#${id}">${label}</a>`:t?`${gap}<button class="tag" data-tag="${t}">#${t}</button>`:m)
+  (m,label,id,gap,t)=>id?`<a href="#${id}">${label}</a>`:t&&selected.includes(t)?`${gap}<button class="tag" data-tag="${t}">#${t}</button>`:m)
  return h?'<h3>'+txt+'</h3>':'<div>'+(txt||'<br>')+'</div>'
  }).join('')
  }).join('')
@@ -41,9 +41,9 @@ function appMeta(p){
 }
 function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
- <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item):
+ <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item,allTags(p)):
   `<img data-zoom referrerpolicy="no-referrer" src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
- ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span> <button class="tag" data-tag="支援">#支援</button></p>`:''}
+ ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span>${data.posts.some(x=>!x.page&&allTags(x).includes('支援'))?' <button class="tag" data-tag="支援">#支援</button>':''}</p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
  return `<a class="link" href="${url(l)}" target="_blank" rel="noopener">${esc(l)} ↗</a>${id?`<iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${id}" allowfullscreen></iframe>`:''}`
@@ -52,14 +52,19 @@ function detail(p){
 
 const drawer=$('#drawer')
 const info=new Map()
-const kind=p=>p.kind||(p.art&&p.category==='アプリ'?'app':'post')
+const kind=p=>p.kind||'post'
 const appName=p=>kind(p)==='app'&&info.get(p.id)?.name||title(p)
-const labels={app:'アプリ',support:'支援',link:'リンク'}
-const cleanTags=items=>[...new Set(items.filter(Boolean).map(t=>t.trim().replace(/^[#＃]+/, '')).filter(Boolean))]
-function allTags(p){
+const cleanTags=items=>[...new Set(items.filter(Boolean).map(t=>t.trim().replace(/^[#＃]+/, '').trim().normalize('NFC')).filter(Boolean))]
+function inlineTags(p){
  const plain=plainBody(p).replace(/```[\s\S]*?(?:```|$)|`[^`]*`/g,' ')
  const inline=Array.from(plain.matchAll(/(?:^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu),m=>m[1])
- return cleanTags([labels[kind(p)],p.category,...p.tags,...inline])
+ return cleanTags(inline)
+}
+const allTags=p=>cleanTags(p.tags)
+function tagCounts(posts){
+ const counts=new Map()
+ for(const p of posts)for(const t of allTags(p))counts.set(t,(counts.get(t)||0)+1)
+ return counts
 }
 const tags=p=>allTags(p).map(t=>`<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')
 const imageLine=/^!\[([^\]]*)\]\((https?:\/\/[^\s<>"()]+)\)\s*$/i
@@ -178,10 +183,8 @@ const currentPost=()=>data.posts.find(p=>p.id===location.hash.slice(1))
 const tagHash=t=>t?'#tag/'+encodeURIComponent(t):''
 let favorites=JSON.parse(localStorage.portalTags||'["アプリ","支援"]')
 function drawTags(){
- const counts=new Map([['支援',0],['アプリ',0]])
- const posts=data.posts.filter(p=>!p.page)
- for(const p of posts)for(const t of allTags(p))counts.set(t,(counts.get(t)||0)+1)
- const matches=[...counts].filter(([t])=>t.toLowerCase().includes($('#findTag').value.replace(/^#/,'').toLowerCase()))
+ const counts=tagCounts(data.posts.filter(p=>!p.page))
+ const matches=[...counts].filter(([t])=>t.toLowerCase().includes($('#findTag').value.replace(/^[#＃]+/,'').toLowerCase()))
  matches.sort(([a,x],[b,y])=>Number(favorites.includes(b))-Number(favorites.includes(a))||y-x||a.localeCompare(b,'ja'))
  $('#tagList').innerHTML=`<button data-tag="">すべての投稿</button>`+matches.map(([t])=>
  `<div><button data-tag="${esc(t)}" class="${t===tag?'active':''}">#${esc(t)}</button>
@@ -189,7 +192,7 @@ function drawTags(){
 }
 $('#menu').onclick=()=>{drawTags();drawer.showModal()}
 $('#dismiss').onclick=()=>drawer.close()
-drawer.onclick=e=>{if(e.target.closest('a,[data-sync],[data-manage]')||e.clientX>drawer.getBoundingClientRect().right)drawer.close()}
+drawer.onclick=e=>{if(e.target.closest('a,[data-sync]')||e.clientX>drawer.getBoundingClientRect().right)drawer.close()}
 $('#findTag').oninput=drawTags
 $('#toggleView').onclick=e=>{
  list=!list
@@ -203,7 +206,7 @@ function render(){
  tag=''
  if(location.hash.startsWith('#tag/'))try{tag=decodeURIComponent(location.hash.slice(5))}catch{}
  $('#pages').innerHTML=data.posts.filter(p=>p.page).map(p=>`<a href="#${p.id}">${esc(title(p))}</a>`).join('')+
- `${admin?'<button data-manage>カテゴリー管理</button><button data-sync>GitHub に再送 ↑</button>':''}`
+ `${admin?'<button data-sync>GitHub に再送 ↑</button>':''}`
  if(current){
  const related=posts.filter(p=>p!==current&&allTags(p).some(t=>allTags(current).includes(t))).slice(0,3)
  main.innerHTML=`<a href="${tagHash(previousTag)||'#'}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
@@ -233,7 +236,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button,img,.brand')
  if(!b)return
  const d=b.dataset
- if('cat'in d||'tag'in d||b.matches('.brand')){
+ if('tag'in d||b.matches('.brand')){
  drawer.close();q.value=status=$('#findTag').value=''
  location.hash=tagHash(d.tag||'');render();scrollTo(0,0)
  }

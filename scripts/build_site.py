@@ -82,7 +82,7 @@ def build(root, entries):
     write('app.js', app.encode())
 
     data = json.loads(read('posts.json'))
-    fields = 'id art title body tags category links images cover date created updated status page pin kind pinOrder manualCover versionUrl changelogUrl'.split()
+    fields = 'id art title body tags links images cover date created updated status page pin kind pinOrder manualCover versionUrl changelogUrl'.split()
     posts = []
     for p in data['posts']:
         if p.get('status') != 'public':
@@ -97,8 +97,7 @@ def build(root, entries):
                 if raw[:4] != b'RIFF' or raw[8:12] != b'WEBP':
                     raise ValueError('Invalid WebP')
                 write(name, raw)
-    categories = [c for c in data['categories'] if any(p['category'] == c for p in posts)]
-    write('posts.json', dict(posts=posts, categories=categories))
+    write('posts.json', dict(posts=posts))
     write('app-info.json', {'name': re.search('<title>(.*?)</title>', index)[1]})
     write('version.json', {k: current[k] for k in ('version', 'updated', 'updatedAt', 'commit')})
     write('changelog.json', entries)
