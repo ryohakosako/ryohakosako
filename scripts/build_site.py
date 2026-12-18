@@ -43,6 +43,8 @@ def history(repo, run_id, token):
                             message=message.splitlines()[0], runId=run['id']))
         if run['id'] == run_id:
             return entries[::-1]
+    if entries and os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
+        return entries[::-1]
     raise RuntimeError('Current main workflow run not found')
 
 
@@ -63,7 +65,7 @@ def build(root, entries):
             value = json.dumps(value, ensure_ascii=False, indent=2).encode()
         dest.write_bytes(value)
 
-    for name in ['logo.png', 'favicon.png', 'style.css', 'changelog/index.html',
+    for name in ['scripts/shot-policy.js', 'logo.png', 'favicon.png', 'style.css', 'changelog/index.html',
                  'changelog/script.js', 'changelog/style.css']:
         content = read(name)
         if name == 'changelog/index.html':
@@ -85,11 +87,13 @@ def build(root, entries):
     write('app.js', app.encode())
 
     data = json.loads(read('posts.json'))
-    fields = 'id art title body tags links images cover date created updated status pin kind pinOrder manualCover versionUrl changelogUrl'.split()
+    fields = 'id art title body tags links images cover date created updated status pin kind pinOrder manualCover versionUrl changelogUrl shotDays approvedLink shot'.split()
     posts = []
     for p in data['posts']:
         if p.get('status') != 'public':
             raise ValueError('Non-public record in public input')
+        if p.get('shot') and not re.fullmatch(r'[a-f0-9-]{36}', p['shot']['id']):
+            raise ValueError('Invalid thumbnail ID')
         posts.append({k: p[k] for k in fields if k in p})
         for image in p['images']:
             if not re.fullmatch(r'[a-f0-9-]{36}', image):

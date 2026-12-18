@@ -91,9 +91,35 @@ function bodyParts(p){
 function plainBody(p){
  return bodyParts(p).filter(x=>typeof x==='string').join('\n').trim()
 }
+const shotRecords=new Map()
+const localPortal=['127.0.0.1','localhost'].includes(location.hostname)
+function shotFor(p){
+ const link=p.links?.[0]
+ if(!link||!portalShots.allowed(link,p.approvedLink)||portalShots.manual(p))return
+ const live=shotRecords.get(p.id)
+ if(live?.url===link&&(!p.shot||Date.parse(live.at)>=Date.parse(p.shot.at))){
+  return {...live,src:(localPortal?portalShots.base:'')+'shots/'+live.hash+'.webp'}
+ }
+ if(p.shot)return {...p.shot,src:localPortal?pic(p.shot.id,true):'shots/'+p.shot.hash+'.webp'}
+}
+async function loadShots(){
+ try{
+  const path=(localPortal?portalShots.base:'')+'shots.json'
+  const r=await fetch(path,{cache:'no-store'})
+  if(!r.ok)return
+  const rows=await r.json()
+  shotRecords.clear()
+  for(const row of rows)if(/^[a-f0-9]{64}$/.test(row.hash))shotRecords.set(row.id,row)
+  if(data&&!currentPost())render()
+  window.dispatchEvent(new Event('shotsready'))
+ }catch{}
+}
+loadShots()
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShots()})
 function thumbnail(p){
  const first=bodyParts(p).find(x=>typeof x!=='string'||x.trim())
- if(!first||typeof first==='string')return ''
+ if(p.manualCover&&p.images?.[p.cover])return pic(p.images[p.cover],true)
+ if(!first||typeof first==='string')return shotFor(p)?.src||''
  return first.remote||pic(first.value,true)
 }
 function appUrls(p){
