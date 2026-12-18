@@ -49,6 +49,8 @@ dialog::backdrop{background:#051325aa}
 .wrap{max-width:1640px;padding-inline:clamp(16px,4vw,72px)}
 header .wrap{height:68px;gap:16px}
 .brand{margin-right:auto;font-size:23px}
+.brand img{object-fit:contain;flex:none}
+[data-theme=dark] .brand img{filter:brightness(0) invert(1)}
 .search{max-width:300px;margin:0}
 #menu{padding:6px;margin-left:-6px}
 #local{display:flex;align-items:center;gap:14px;font-weight:600;white-space:nowrap}
@@ -119,7 +121,7 @@ article{max-width:920px;margin-inline:auto}
 #photos img{width:100%;margin-top:8px}
 @media(max-width:760px){
 header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
-.brand{font-size:19px;gap:6px}.brand svg{width:28px}
+.brand{font-size:19px;gap:6px}.brand img{width:22px;height:29px}
 .search{order:5;width:100%;max-width:none}
 .layout{padding-top:18px}
 .bar{gap:2px;margin-bottom:14px}
@@ -134,7 +136,7 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 @media(max-width:355px){.cards:not(.list){grid-template-columns:repeat(2,minmax(0,1fr))}.version{font-size:10px}footer{gap:3px;inset-inline:6px}.bar h1{width:100%}}
 
 @media(max-width:400px){header .wrap{gap:4px}.brand{font-size:16px}#theme{width:32px;padding:3px}#local{gap:5px}}
-@media(max-width:359px){.brand svg{display:none}.brand{font-size:14px}}
+@media(max-width:359px){.brand img{width:17px;height:22px}.brand{font-size:14px}}
 
 .card footer a.details{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;padding:0;font:17px/1 system-ui;color:var(--green)}
 .cards:not(.list) .card:has(.art,img) footer a.details{color:white;padding:0;border-radius:50%}
