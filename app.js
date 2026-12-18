@@ -3,9 +3,9 @@ const admin=location.pathname.endsWith('/admin')
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const url=s=>/^https?:\/\/\S+$/i.test(s)?esc(s):'#'
 const date=s=>new Date(s).toLocaleDateString('sv-SE').replaceAll('-','.')
-const title=p=>p.title||p.body.slice(0,42)||p.links[0]||'画像'
+const title=p=>p.title||p.body.replace(/^!\[[^\]]*\]\([^)]*\)\s*/,'').slice(0,42)||p.links[0]||'画像'
 const pic=(v,small=false)=>typeof v==='string'?(admin?'private/':'images/')+v+(small?'-s':'')+'.webp':v[small?'small':'full']
-let data,cat='',tag='',sort='date',dir=-1,list=false,status=''
+let data,cat='',tag='',previousTag='',list=false,status=''
 function theme(t){
  document.documentElement.dataset.theme=t
  $('#theme').textContent=t==='dark'?'☀':'☾'
@@ -20,77 +20,181 @@ function markdown(body){
  return '<pre><button data-copy>コピー</button><code>'+esc(code).replace(/("[^"\n]*"|'[^'\n]*'|\/\/[^\n]*|#[^\n]*)|\b(const|let|var|if|else|for|return|function|class|import|from|def|print|true|false|async|await|new|in|export|\d+)\b/g,(m,a)=>a?'<em>'+m+'</em>':'<b>'+m+'</b>')+'</code></pre>'
  }
  return part.split('\n').map(line=>{
+ const img=line.trim().match(imageLine)
+ if(img)return `<img data-zoom referrerpolicy="no-referrer" src="${url(img[2])}" alt="${esc(img[1])}">`
  let h=line.match(/^(#{1,4}) /)
  let txt=esc(line.slice(h?h[0].length:0)).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')
  txt=txt.replace(/\[([^\]]+)\]\((https?:\/\/[^\s<>"]+)\)|(https?:\/\/[^\s<>"]+)/gi,(_,label,a,b)=>`<a href="${a||b}" target="_blank" rel="noopener">${label||b}</a>`)
+ txt=txt.replace(/<a .*?<\/a>|<code>.*?<\/code>|<[^>]+>|\[([^\]<>]+)\]\(#([a-zA-Z0-9_-]+)\)|(^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu,
+  (m,label,id,gap,t)=>id?`<a href="#${id}">${label}</a>`:t?`${gap}<button class="tag" data-tag="${t}">#${t}</button>`:m)
  return h?'<h3>'+txt+'</h3>':'<div>'+(txt||'<br>')+'</div>'
  }).join('')
  }).join('')
 }
 function meta(p){
- return `<small>${p.pin?'◆ ':''}${p.category?'<mark>'+esc(p.category)+'</mark>':''} ${date(p.date)} ${admin?({draft:'下書き',private:'非公開',public:'公開'})[p.status]:''}</small>`
+ return `<small>${p.pin?'◆ ':''} ${date(p.date)} ${admin?({draft:'下書き',private:'非公開',public:'公開'})[p.status]:''}</small>`
 }
-const tags=p=>p.tags.map(t=>`<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')
+function appMeta(p){
+ const v=info.get(p.id)
+ const stamp=Number.isFinite(v?.updated)?new Date(v.updated).toLocaleString('ja-JP'):v?.day
+ return versionLink(p)+(stamp?'　<small>アプリ更新 '+esc(stamp)+'</small>':'')
+}
 function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
  ${p.images.map(v=>`<img data-zoom src="${pic(v)}" alt="${esc(p.title)}">`).join('')}
  <section>${markdown(p.body)}</section>
+ ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span> <button class="tag" data-tag="支援">#支援</button></p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
  return `<a class="link" href="${url(l)}" target="_blank" rel="noopener">${esc(l)} ↗</a>${id?`<iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${id}" allowfullscreen></iframe>`:''}`
  }).join('')}<small>更新日　${date(p.updated)}</small></article>`
 }
+
+const drawer=$('#drawer')
+const info=new Map()
+const kind=p=>p.kind||(p.art&&p.category==='アプリ'?'app':'post')
+const appName=p=>kind(p)==='app'&&info.get(p.id)?.name||title(p)
+const labels={app:'アプリ',support:'支援',link:'リンク'}
+const cleanTags=items=>[...new Set(items.filter(Boolean).map(t=>t.trim().replace(/^[#＃]+/, '')).filter(Boolean))]
+function allTags(p){
+ const plain=p.body.replace(/```[\s\S]*?(?:```|$)|`[^`]*`/g,' ')
+ const inline=Array.from(plain.matchAll(/(?:^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu),m=>m[1])
+ return cleanTags([labels[kind(p)],p.category,...p.tags,...inline])
+}
+const tags=p=>allTags(p).map(t=>`<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')
+const imageLine=/^!\[([^\]]*)\]\((https?:\/\/[^\s<>"()]+)\)\s*$/i
+const firstImage=p=>p.body.trimStart().split('\n')[0].match(imageLine)
+function thumbnail(p){
+ if(p.manualCover||p.cover>0)return p.images[p.cover]?pic(p.images[p.cover],true):''
+ return p.images.length?pic(p.images[0],true):firstImage(p)?.[2]
+}
+function appUrls(p){
+ if(kind(p)!=='app'||url(p.links[0])==='#')return {}
+ try{
+  const base=new URL(p.links[0])
+  if(!base.pathname.endsWith('/')&&!base.pathname.split('/').pop().includes('.'))base.pathname+='/'
+  return {version:p.versionUrl||new URL('version.json',base).href,history:p.changelogUrl||new URL('changelog/',base).href}
+ }catch{return {}}
+}
+async function metadata(address){
+ if(!address||url(address)==='#')return
+ try{
+  const response=await fetch(address,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6500)})
+  if(response.ok)return await response.json()
+ }catch{}
+}
+async function refreshApps(){
+ const snapshot=data
+ const apps=snapshot.posts.filter(p=>kind(p)==='app'&&p.status==='public')
+ await Promise.all(apps.map(async p=>{
+  const {version,history}=appUrls(p)
+  if(!version)return
+  let nameUrl
+  try{nameUrl=new URL('app-info.json',version).href}catch{return}
+  const [v,n]=await Promise.all([metadata(version),metadata(nameUrl)])
+  if(data!==snapshot)return
+  const valid=typeof v?.version==='string'&&v.version.trim()
+  info.set(p.id,{history,version:valid||'',name:typeof n?.name==='string'?n.name.trim():'',
+   updated:valid?Date.parse(v.updatedAt):NaN,day:typeof v?.updated==='string'?v.updated:''})
+ }))
+ if(data!==snapshot)return
+ if(!currentPost())render()
+ else if($('#appMeta'))$('#appMeta').innerHTML=appMeta(currentPost())
+}
+function versionLink(p){
+ const v=info.get(p.id)
+ if(!v?.version||kind(p)!=='app')return ''
+ const updated=Number.isFinite(v.updated)?new Date(v.updated).toLocaleString('ja-JP'):v.day
+ return `<a href="${url(v.history)}" target="_blank" rel="noopener noreferrer" class="version" title="更新履歴　${esc(updated)}">${esc(v.version)}</a>`
+}
 function cards(posts){
  return `<div class="cards ${list?'list':''}">${posts.map(p=>{
- const cover=p.images[p.cover]||p.images[0]
- return `<div class="card"><a href="#${p.id}">${cover?`<img loading="lazy" src="${pic(cover,true)}" alt="">`:p.art?art(p.art):''}
- <div class="content">${meta(p)}<h2>${esc(title(p))}</h2>${p.title&&p.body?'<p>'+esc(p.body.slice(0,120))+'</p>':''}</div></a>
- <footer>${tags(p)}${admin?`<button data-edit="${p.id}">編集</button>`:''}</footer></div>`
+ const cover=thumbnail(p)
+ const external=kind(p)!=='post'&&url(p.links[0])!=='#'
+ const href=external?url(p.links[0]):'#'+p.id
+ const visual=cover?`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(cover)}" alt="">`:p.art?art(p.art):''
+ const excerpt=p.body.replace(/^```\w*\s*/,'').slice(0,110)
+ return `<div class="card" data-id="${p.id}">
+ <a class="face" href="${href}" ${external?'target="_blank" rel="noopener noreferrer"':''}>
+ ${visual}<div class="content"><h2>${esc(appName(p))}</h2>
+ ${!visual&&p.title?'<p>'+esc(excerpt)+'</p>':''}</div>
+ ${p.pin?'<span class="pin" aria-label="固定" title="固定"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 2h12v2l-2 1v6l3 3v2h-6l-1 7-1-7H5v-2l3-3V5L6 4z"/></svg></span>':''}</a>
+ <footer>
+ ${admin?`<button data-edit="${p.id}">${p.status==='public'?'編集':p.status==='draft'?'下書き':'非公開'}</button>`:''}
+ ${versionLink(p)||(!external?tags(p):'')}</footer></div>`
  }).join('')}</div>`
+}
+const currentPost=()=>data.posts.find(p=>p.id===location.hash.slice(1))
+const tagHash=t=>t?'#tag/'+encodeURIComponent(t):''
+let favorites=JSON.parse(localStorage.portalTags||'["アプリ","支援"]')
+function drawTags(){
+ const counts=new Map([['支援',0],['アプリ',0]])
+ const posts=data.posts.filter(p=>!p.page)
+ for(const p of posts)for(const t of allTags(p))counts.set(t,(counts.get(t)||0)+1)
+ const matches=[...counts].filter(([t])=>t.toLowerCase().includes($('#findTag').value.replace(/^#/,'').toLowerCase()))
+ matches.sort(([a,x],[b,y])=>Number(favorites.includes(b))-Number(favorites.includes(a))||y-x||a.localeCompare(b,'ja'))
+ $('#tagList').innerHTML=`<button data-tag="">すべての投稿</button>`+matches.map(([t])=>
+ `<div><button data-tag="${esc(t)}" class="${t===tag?'active':''}">#${esc(t)}</button>
+ <button data-star="${esc(t)}" aria-label="${esc(t)}の固定切替">${favorites.includes(t)?'★':'☆'}</button></div>`).join('')
+}
+$('#menu').onclick=()=>{drawTags();drawer.showModal()}
+$('#dismiss').onclick=()=>drawer.close()
+drawer.onclick=e=>{if(e.target.closest('a,[data-sync],[data-manage]')||e.clientX>drawer.getBoundingClientRect().right)drawer.close()}
+$('#findTag').oninput=drawTags
+$('#toggleView').onclick=e=>{
+ list=!list
+ e.target.textContent=list?'カードで表示':'リストで表示'
+ drawer.close()
+ render()
 }
 function render(){
  const posts=data.posts.filter(p=>!p.page)
- const current=data.posts.find(p=>p.id===location.hash.slice(1))
- const icons=['◇','⊞','▤','↗','✧','‹/›','✎','◷','⚑']
- $('aside').innerHTML=`<div class="side"><h4>カテゴリー</h4>${['',...data.categories].map((c,i)=>`<button data-cat="${esc(c)}" class="${!current&&cat===c?'active':''}"><i>${i?icons[i-1]||'•':'▦'}</i>${esc(c||'すべて')}<span>${posts.filter(p=>!c||p.category===c).length}</span></button>`).join('')}
- ${admin?'<button data-manage>＋ カテゴリー管理</button>':''}</div>
- <div class="side"><h4>ページ</h4>${data.posts.filter(p=>p.page).map(p=>`<a href="#${p.id}">${esc(title(p))}</a>`).join('')}
- <a href="https://ryohakosako.github.io/ryohaapp/">ryoha app ↗</a><a href="https://ryohakosako.github.io/ryohaapp/support.html">活動支援 ↗</a>
- ${admin?'<button data-sync>GitHub に再送 ↑</button>':''}</div>`
+ const current=currentPost()
+ tag=''
+ if(location.hash.startsWith('#tag/'))try{tag=decodeURIComponent(location.hash.slice(5))}catch{}
+ $('#pages').innerHTML=data.posts.filter(p=>p.page).map(p=>`<a href="#${p.id}">${esc(title(p))}</a>`).join('')+
+ `${admin?'<button data-manage>カテゴリー管理</button><button data-sync>GitHub に再送 ↑</button>':''}`
  if(current){
- const related=posts.filter(p=>p!==current&&(p.category&&p.category===current.category||p.tags.some(t=>current.tags.includes(t)))).slice(0,3)
- main.innerHTML=`<a href="#">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
+ const related=posts.filter(p=>p!==current&&allTags(p).some(t=>allTags(current).includes(t))).slice(0,3)
+ main.innerHTML=`<a href="${tagHash(previousTag)||'#'}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
  return
  }
- const filtered=posts.filter(p=>(!cat||cat===p.category)&&(!tag||p.tags.includes(tag))&&(!status||status===p.status)&&q.value.trim().toLowerCase().split(/\s+/).every(w=>[p.title,p.body,p.category,...p.tags,...p.links].join(' ').toLowerCase().includes(w)))
- const key=p=>sort==='title'?title(p):p[sort]
- filtered.sort((a,b)=>Number(b.pin)-Number(a.pin)||dir*key(a).localeCompare(key(b),'ja'))
- main.innerHTML=`<div class="bar"><h1>${esc(tag?'#'+tag:cat||'すべての投稿')} <small>${filtered.length}件</small></h1>
+ previousTag=tag
+ const words=q.value.trim().toLowerCase().split(/\s+/)
+ const filtered=posts.filter(p=>(!tag||allTags(p).includes(tag))&&(!status||status===p.status)&&words.every(w=>[p.title,appName(p),p.body,...allTags(p).map(t=>'#'+t),...p.links].join(' ').toLowerCase().includes(w)))
+ const stamp=p=>kind(p)==='app'?info.get(p.id)?.updated:Date.parse(p.date)
+ filtered.sort((a,b)=>{
+  if(a.pin!==b.pin)return Number(!!b.pin)-Number(!!a.pin)
+  if(a.pin)return (a.pinOrder||1)-(b.pinOrder||1)
+  const x=stamp(a),y=stamp(b)
+  if(!Number.isFinite(x)||!Number.isFinite(y))return Number(Number.isFinite(y))-Number(Number.isFinite(x))
+  return y-x
+ })
+ main.innerHTML=`<div class="bar"><h1>${esc(tag?'#'+tag:'すべての投稿')}</h1>
  ${admin?'<select id="status"><option value="">全状態</option><option value="public">公開</option><option value="draft">下書き</option><option value="private">非公開</option></select>':''}
- <select id="sort"><option value="date">投稿日順</option><option value="updated">更新日順</option><option value="title">タイトル順</option></select>
- <button id="dir" title="昇順・降順">${dir===1?'↑':'↓'}</button><button id="grid" title="カード" class="${list?'':'active'}">⊞</button><button id="list" title="リスト" class="${list?'active':''}">☰</button></div>${filtered.length?cards(filtered):'<p>該当する投稿はありません。</p>'}`
- $('#sort').value=sort
- $('#sort').onchange=e=>{sort=e.target.value;render()}
+ </div>${filtered.length?cards(filtered):tag==='支援'&&!q.value?'<p>支援先は準備中です。</p>':'<p>該当する投稿はありません。</p>'}`
  if(admin){$('#status').value=status;$('#status').onchange=e=>{status=e.target.value;render()}}
- $('#dir').onclick=()=>{dir*=-1;render()}
- $('#grid').onclick=()=>{list=false;render()}
- $('#list').onclick=()=>{list=true;render()}
 }
 function home(){location.hash='';render()}
-q.oninput=home
+q.oninput=()=>{if(currentPost())location.hash=tagHash(previousTag);render()}
 window.onhashchange=()=>{render();scrollTo(0,0)}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button,img,.brand')
  if(!b)return
  const d=b.dataset
  if('cat'in d||'tag'in d||b.matches('.brand')){
- cat=d.cat||'';tag=d.tag||'';q.value=status='';home()
+ drawer.close();q.value=status=$('#findTag').value=''
+ location.hash=tagHash(d.tag||'');render();scrollTo(0,0)
+ }
+ if('star'in d){
+ favorites=favorites.includes(d.star)?favorites.filter(t=>t!==d.star):[...favorites,d.star]
+ localStorage.portalTags=JSON.stringify(favorites);drawTags()
  }
  if('copy'in d){try{await navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='コピー済み'}catch{b.textContent='コピー失敗'}}
  if('zoom'in d){const z=$('#zoom');z.innerHTML=`<img src="${b.src}">`;z.showModal();z.onclick=()=>z.close()}
 })
 fetch(admin?'private.json':'posts.json').then(r=>r.json()).then(json=>{
- data=json
+ data=json;refreshApps()
  if(admin){const s=document.createElement('script');s.src='admin.js';document.body.append(s)}
  else if(location.hostname==='127.0.0.1')$('#local').innerHTML='<a href="admin">管理</a>'
  render()

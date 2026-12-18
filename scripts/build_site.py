@@ -82,7 +82,7 @@ def build(root, entries):
     write('app.js', app.encode())
 
     data = json.loads(read('posts.json'))
-    fields = 'id art title body tags category links images cover date created updated status page pin'.split()
+    fields = 'id art title body tags category links images cover date created updated status page pin kind pinOrder manualCover versionUrl changelogUrl'.split()
     posts = []
     for p in data['posts']:
         if p.get('status') != 'public':

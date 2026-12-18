@@ -63,5 +63,5 @@ function art(key){
  for(let i=0;i<3;i++){rect(107,55+i*34,20,20,i===1?accent:fg,5);rect(141,61+i*34,108-i*13,8,fg,4)}
  }
  }
- return '<svg class="art" viewBox="0 0 360 190" aria-hidden="true">'+s+'</svg>'
+ return '<svg class="art" preserveAspectRatio="xMidYMid slice" viewBox="0 0 360 190" aria-hidden="true">'+s+'</svg>'
 }

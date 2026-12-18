@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ryoha portal</title>
 <link rel="stylesheet" href="style.css">
-<header><div class="wrap"><a class="brand" href="#"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#087e72"/><path fill="white" d="M8 26V10h6v4q3-5 10-5v6q-10 0-10 11Z"/><circle cx="23" cy="23" r="3.4" fill="#bef268"/></svg>ryoha portal</a>
+<header><div class="wrap"><button id="menu" aria-label="タグとメニュー" aria-haspopup="dialog">☰</button><a class="brand" href="#"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#087e72"/><path fill="white" d="M8 26V10h6v4q3-5 10-5v6q-10 0-10 11Z"/><circle cx="23" cy="23" r="3.4" fill="#bef268"/></svg>@ryohakosako</a>
 <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="q" placeholder="投稿を検索" type="search"></label>
-<a class="external" href="https://ryohakosako.github.io/ryohaapp/">ryoha app ↗</a>
-<button id="theme" aria-label="テーマ切替">☾</button><span id="local"></span></div></header>
-<div class="wrap layout"><aside></aside><main></main></div>
+<span id="local"></span></div></header>
+<dialog id="drawer" aria-label="タグとメニュー"><div class="row"><h2>タグ</h2><button id="theme" aria-label="テーマ切替">☾</button><button id="dismiss" aria-label="閉じる">×</button></div>
+<input id="findTag" type="search" placeholder="タグを検索"><div id="tagList"></div><button id="toggleView">リストで表示</button><nav id="pages"></nav></dialog>
+<div class="wrap layout"><main></main></div>
 <dialog id="zoom"></dialog><dialog id="editor"></dialog><div id="toast" role="status"></div>
 <script src="art.js"></script><script src="app.js"></script></html>
