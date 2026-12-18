@@ -32,7 +32,7 @@ function markdown(body,selected){
  }).join('')
 }
 function meta(p){
- return `<small>${p.pin?'◆ ':''} ${date(p.date)} ${admin?({draft:'下書き',private:'非公開',public:'公開'})[p.status]:''}</small>`
+ return `<small>${p.pin?'◆ ':''} ${p.date?date(p.date):''} ${admin?({draft:'下書き',private:'非公開',public:'公開'})[p.status]:''}</small>`
 }
 function appMeta(p){
  const v=info.get(p.id)
@@ -43,7 +43,7 @@ function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
  <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item,allTags(p)):
   `<img data-zoom referrerpolicy="no-referrer" src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
- ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span>${data.posts.some(x=>allTags(x).includes('支援'))?' <button class="tag" data-tag="支援">#支援</button>':''}</p>`:''}
+ ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span>${!allTags(p).includes('支援')?' <button class="tag" data-tag="支援">#支援</button>':''}</p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
  return `<a class="link" href="${url(l)}" target="_blank" rel="noopener">${esc(l)} ↗</a>${id?`<iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${id}" allowfullscreen></iframe>`:''}`
@@ -182,7 +182,9 @@ function cards(posts){
 const currentPost=()=>data.posts.find(p=>p.id===location.hash.slice(1))
 const tagHash=t=>t?'#tag/'+encodeURIComponent(t):''
 function drawTags(){
- const matches=[...tagCounts(data.posts)]
+ const counts=tagCounts(data.posts)
+ if(!counts.has('支援'))counts.set('支援',0)
+ const matches=[...counts]
  matches.sort(([a,x],[b,y])=>y-x||a.localeCompare(b,'ja'))
  $('#tagList').innerHTML=`<button data-tag="">すべての投稿</button>`+matches.map(([t])=>
  `<button data-tag="${esc(t)}" class="${t===tag?'active':''}">#${esc(t)}</button>
@@ -221,7 +223,7 @@ function render(){
    ?tags.some(t=>t.toLowerCase().startsWith(w.slice(1)))
    :text.includes(w))
  })
- const stamp=p=>kind(p)==='app'?info.get(p.id)?.updated:Date.parse(p.date)
+ const stamp=p=>kind(p)==='app'?info.get(p.id)?.updated:p.date?Date.parse(p.date):NaN
  filtered.sort((a,b)=>{
   if(!!a.pin!==!!b.pin)return Number(!!b.pin)-Number(!!a.pin)
   if(a.pin)return (a.pinOrder||1)-(b.pinOrder||1)
@@ -231,7 +233,7 @@ function render(){
  })
  main.innerHTML=`<div class="bar">${tag?'<h1>#'+esc(tag)+'</h1>':''}
  ${admin?'<select id="status"><option value="">全状態</option><option value="public">公開</option><option value="draft">下書き</option><option value="private">非公開</option></select>':''}
- </div>${filtered.length?cards(filtered):tag==='支援'&&!q.value?'<p>支援先は準備中です。</p>':'<p>該当する投稿はありません。</p>'}`
+ </div>${filtered.length?cards(filtered):tag==='支援'&&!q.value&&!status?'<p>支援先は準備中です。</p>':'<p>該当する投稿はありません。</p>'}`
  if(!tag&&!$('#status'))main.querySelector('.bar').remove()
  if(admin){$('#status').value=status;$('#status').onchange=e=>{status=e.target.value;render()}}
 }
