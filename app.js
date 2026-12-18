@@ -175,7 +175,7 @@ function cards(posts){
  ${p.pin?'<span class="pin" aria-label="固定" title="固定"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 2h12v2l-2 1v6l3 3v2h-6l-1 7-1-7H5v-2l3-3V5L6 4z"/></svg></span>':''}</a>
  <footer>
  ${external?`<a class="details" href="#${p.id}" title="投稿の詳細" aria-label="${esc(appName(p))}の詳細">ⓘ</a>`:''}
- ${admin?`<button data-edit="${p.id}">${p.status==='public'?'編集':p.status==='draft'?'下書き':'非公開'}</button>`:''}
+ ${admin?`<button data-edit="${p.id}">${data.pending.includes(p.id)?'未送信・':""}${p.status==='public'?'編集':p.status==='draft'?'下書き':'非公開'}</button>`:''}
  ${versionLink(p)||(!external?tags(p):'')}</footer></div>`
  }).join('')}</div>`
 }
@@ -190,7 +190,7 @@ function drawTags(){
 }
 $('#menu').onclick=()=>{drawTags();drawer.showModal()}
 $('#dismiss').onclick=()=>drawer.close()
-drawer.onclick=e=>{if(e.target.closest('a,[data-sync]')||e.clientX>drawer.getBoundingClientRect().right)drawer.close()}
+drawer.onclick=e=>{if(e.target.closest('a')||e.clientX>drawer.getBoundingClientRect().right)drawer.close()}
 $('#toggleView').onclick=e=>{
  list=!list
  const button=e.currentTarget
@@ -206,7 +206,7 @@ function render(){
  if(location.hash.startsWith('#tag/'))try{tag=decodeURIComponent(location.hash.slice(5))}catch{}
  if(current){
  const related=posts.filter(p=>p!==current&&allTags(p).some(t=>allTags(current).includes(t))).slice(0,3)
- main.innerHTML=`<a href="${tagHash(previousTag)||'#'}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
+ main.innerHTML=`<a href="${tagHash(previousTag)||'#'}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">${data.pending.includes(current.id)?"未送信・":""}編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
  return
  }
  previousTag=tag
