@@ -1,6 +1,8 @@
 name: Deploy with Version and Changelog
 
 on:
+  schedule:
+    - cron: '27 18 * * *' # 03:27 JST
   workflow_dispatch:
   push:
     branches: [main]
@@ -17,7 +19,8 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.repository == 'ryohakosako/ryohakosako' && github.event.repository.visibility == 'public'
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -35,14 +38,27 @@ jobs:
           python3 scripts/build_site.py
           node --check _site/app.js
 
+      - name: Prepare Playwright
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          ./node_modules/.bin/playwright install chromium --only-shell
+
+      - name: Refresh eligible thumbnails
+        id: shots
+        run: node scripts/refresh.mjs
+
       - name: Configure Pages
+        if: steps.shots.outputs.deploy == 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: steps.shots.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+          retention-days: 1
 
       - name: Deploy Pages
+        if: steps.shots.outputs.deploy == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
