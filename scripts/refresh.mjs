@@ -2,6 +2,8 @@ import fs from 'node:fs/promises'
 import {capture,digest} from './capture.mjs'
 import {pathToFileURL} from 'node:url'
 const {base,manual,allowed,interval,next}=portalShots
+// This first-run WebP contains only the Godot startup logo, not the app.
+const splashHash='a4a32a95180b5ae9b889de3a22f45bf2e1fc1599fb4e8cfb7b8011d623f30df2'
 const validHash=h=>/^[a-f0-9]{64}$/.test(h)
 async function prior(path){
  const r=await fetch(base+path+'?v='+Date.now(),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)})
@@ -20,7 +22,7 @@ export async function refresh(posts,old,{daily=false,now=new Date(),shoot=captur
   const seed=p.shot
   const usePrevious=last?.url===url&&validHash(last.hash)&&(!seed||Date.parse(last.at)>=Date.parse(seed.at))
   const current=usePrevious?last:seed
-  const due=!current||!!(daily&&days&&next(current.at,days)<=now)
+  const due=!current||!!(days&&(current.hash===splashHash||daily&&next(current.at,days)<=now))
   plan.push({p,url,current,usePrevious,due})
  }
  if(daily&&!plan.some(t=>t.due))return false
@@ -32,7 +34,11 @@ export async function refresh(posts,old,{daily=false,now=new Date(),shoot=captur
   let bytes,at=current?.at
   if(due){
    if(!seen.has(url)){
-    try{seen.set(url,await shoot(url,p.approvedLink))}
+    try{
+     const frame=await shoot(url,p.approvedLink)
+     if(digest(frame)===splashHash)throw Error('Splash screen')
+     seen.set(url,frame)
+    }
     catch{console.warn('Capture failed for post',p.id);seen.set(url,null)}
    }
    bytes=seen.get(url)
