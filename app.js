@@ -3,7 +3,7 @@ const admin=location.pathname.endsWith('/admin')
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const url=s=>/^https?:\/\/\S+$/i.test(s)?esc(s):'#'
 const date=s=>new Date(s).toLocaleDateString('sv-SE').replaceAll('-','.')
-const title=p=>p.title||p.body.replace(/^!\[[^\]]*\]\([^)]*\)\s*/,'').slice(0,42)||p.links[0]||'画像'
+const title=p=>p.title||plainBody(p).slice(0,42)||p.links[0]||'画像'
 const pic=(v,small=false)=>typeof v==='string'?(admin?'private/':'images/')+v+(small?'-s':'')+'.webp':v[small?'small':'full']
 let data,cat='',tag='',previousTag='',list=false,status=''
 function theme(t){
@@ -41,8 +41,8 @@ function appMeta(p){
 }
 function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
- ${p.images.map(v=>`<img data-zoom src="${pic(v)}" alt="${esc(p.title)}">`).join('')}
- <section>${markdown(p.body)}</section>
+ <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item):
+  `<img data-zoom referrerpolicy="no-referrer" src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
  ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span> <button class="tag" data-tag="支援">#支援</button></p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
@@ -57,16 +57,39 @@ const appName=p=>kind(p)==='app'&&info.get(p.id)?.name||title(p)
 const labels={app:'アプリ',support:'支援',link:'リンク'}
 const cleanTags=items=>[...new Set(items.filter(Boolean).map(t=>t.trim().replace(/^[#＃]+/, '')).filter(Boolean))]
 function allTags(p){
- const plain=p.body.replace(/```[\s\S]*?(?:```|$)|`[^`]*`/g,' ')
+ const plain=plainBody(p).replace(/```[\s\S]*?(?:```|$)|`[^`]*`/g,' ')
  const inline=Array.from(plain.matchAll(/(?:^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu),m=>m[1])
  return cleanTags([labels[kind(p)],p.category,...p.tags,...inline])
 }
 const tags=p=>allTags(p).map(t=>`<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')
 const imageLine=/^!\[([^\]]*)\]\((https?:\/\/[^\s<>"()]+)\)\s*$/i
-const firstImage=p=>p.body.trimStart().split('\n')[0].match(imageLine)
+// Markdown references are one-based and scoped to this post's images.
+function bodyParts(p){
+ const images=p.images||[], body=p.body||'', parts=[], used=new Set()
+ let start=0
+ for(const match of body.matchAll(/!\[([^\]\n]*)\]\((attachment:\d+|https?:\/\/[^\s<>"()]+)\)/gi)){
+  const [source,alt,address]=match
+  const local=address.startsWith('attachment:')
+  const index=Number(address.slice('attachment:'.length))-1
+  if(local&&!images[index])continue
+  if(!local&&body.slice(0,match.index).split('```').length%2===0)continue
+  if(match.index>start)parts.push(body.slice(start,match.index))
+  if(local){parts.push({value:images[index]});used.add(index)}
+  else parts.push({remote:address,source,alt})
+  start=match.index+source.length
+ }
+ if(start<body.length)parts.push(body.slice(start))
+ // Pre-inline posts displayed their attachments above the Markdown.
+ const legacy=images.map((value,i)=>({value,i})).filter(x=>!used.has(x.i))
+ return [...legacy,...parts]
+}
+function plainBody(p){
+ return bodyParts(p).filter(x=>typeof x==='string').join('\n').trim()
+}
 function thumbnail(p){
- if(p.manualCover||p.cover>0)return p.images[p.cover]?pic(p.images[p.cover],true):''
- return p.images.length?pic(p.images[0],true):firstImage(p)?.[2]
+ const first=bodyParts(p).find(x=>typeof x!=='string'||x.trim())
+ if(!first||typeof first==='string')return ''
+ return first.remote||pic(first.value,true)
 }
 function appUrls(p){
  if(kind(p)!=='app'||url(p.links[0])==='#')return {}
@@ -136,10 +159,10 @@ function versionLink(p){
 function cards(posts){
  return `<div class="cards ${list?'list':''}">${posts.map(p=>{
  const cover=thumbnail(p)
- const external=kind(p)!=='post'&&url(p.links[0])!=='#'
+ const external=!!p.links[0]&&url(p.links[0])!=='#'
  const href=external?url(p.links[0]):'#'+p.id
- const visual=cover?`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(cover)}" alt="">`:p.art?art(p.art):''
- const excerpt=p.body.replace(/^```\w*\s*/,'').slice(0,110)
+ const visual=cover?`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(cover)}" alt="">`:''
+ const excerpt=plainBody(p).replace(/^```\w*\s*/,'').slice(0,110)
  return `<div class="card" data-id="${p.id}">
  <a class="face" href="${href}" ${external?'target="_blank" rel="noopener noreferrer"':''}>
  ${visual}<div class="content"><h2>${esc(appName(p))}</h2>

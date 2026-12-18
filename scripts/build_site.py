@@ -63,7 +63,7 @@ def build(root, entries):
             value = json.dumps(value, ensure_ascii=False, indent=2).encode()
         dest.write_bytes(value)
 
-    for name in ['art.js', 'logo.png', 'style.css', 'changelog/index.html',
+    for name in ['logo.png', 'style.css', 'changelog/index.html',
                  'changelog/script.js', 'changelog/style.css']:
         write(name, read(name))
 
