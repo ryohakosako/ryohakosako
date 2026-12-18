@@ -156,7 +156,8 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 #chips button:first-child{min-width:0;padding-right:2px}
 #chips button:hover{text-decoration:underline}
 .tagEdit{display:flex;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
-.tagEdit span{flex:1;min-width:0;overflow-wrap:anywhere}
+.tagEdit button{flex:none;padding:6px;font-size:13px}
+.tagEdit span{cursor:grab;flex:1;min-width:0;overflow-wrap:anywhere}
 .tagEdit button:nth-child(3){color:#d65353}
 #chips button{background:var(--mint);color:var(--green);font-size:13px;padding:4px 9px;overflow-wrap:anywhere}
 #tags{flex:1;min-width:min(100%,145px);border:0;outline:none;padding:4px}

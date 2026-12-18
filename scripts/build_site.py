@@ -104,7 +104,9 @@ def build(root, entries):
                 if raw[:4] != b'RIFF' or raw[8:12] != b'WEBP':
                     raise ValueError('Invalid WebP')
                 write(name, raw)
-    write('posts.json', dict(posts=posts))
+    visible = {t for p in posts for t in p.get('tags', [])}
+    order = [t for t in data.get('tagOrder', []) if t in visible]
+    write('posts.json', dict(posts=posts, tagOrder=order) if order else dict(posts=posts))
     write('app-info.json', {'name': re.search('<title>(.*?)</title>', index)[1]})
     write('version.json', {k: current[k] for k in ('version', 'updated', 'updatedAt', 'commit')})
     write('changelog.json', entries)

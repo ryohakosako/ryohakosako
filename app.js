@@ -43,7 +43,7 @@ function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
  <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item,allTags(p)):
   `<img data-zoom referrerpolicy="no-referrer" src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
- ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span>${!allTags(p).includes('支援')?' <button class="tag" data-tag="支援">#支援</button>':''}</p>`:''}
+ ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span></p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
  return `<a class="link" href="${url(l)}" target="_blank" rel="noopener">${esc(l)} ↗</a>${id?`<iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${id}" allowfullscreen></iframe>`:''}`
@@ -229,12 +229,14 @@ function navigate(path){
  if(data)render()
  scrollTo(0,0)
 }
-function drawTags(){
+function orderedTags(){
  const counts=tagCounts(data.posts)
- if(!counts.has('支援'))counts.set('支援',0)
- const matches=[...counts]
- matches.sort(([a,x],[b,y])=>y-x||a.localeCompare(b,'ja'))
- $('#tagList').innerHTML=`<button data-tag="">すべての投稿</button>`+matches.map(([t])=>
+ const rank=new Map((data.tagOrder||[]).map((t,i)=>[t,i]))
+ return [...counts.keys()].sort((a,b)=>(rank.get(a)??Infinity)-(rank.get(b)??Infinity)||
+  counts.get(b)-counts.get(a)||a.localeCompare(b,'ja'))
+}
+function drawTags(){
+ $('#tagList').innerHTML=`<button data-tag="">すべての投稿</button>`+orderedTags().map(t=>
  `<button data-tag="${esc(t)}" class="${t===tag?'active':''}">#${esc(t)}</button>
 `).join('')
 }
@@ -280,7 +282,7 @@ function render(){
  })
  main.innerHTML=`<div class="bar">${tag?'<h1>#'+esc(tag)+'</h1>':''}
  ${admin?'<select id="status"><option value="">全状態</option><option value="public">公開</option><option value="draft">下書き</option><option value="private">非公開</option><option value="missingShot">リンク画像なし</option></select>':''}
- </div>${filtered.length?cards(filtered):tag==='支援'&&!q.value&&!status?'<p>支援先は準備中です。</p>':'<p>該当する投稿はありません。</p>'}`
+ </div>${filtered.length?cards(filtered):'<p>該当する投稿はありません。</p>'}`
  if(!tag&&!$('#status'))main.querySelector('.bar').remove()
  if(admin){$('#status').value=status;$('#status').onchange=e=>{status=e.target.value;render()}}
 }
