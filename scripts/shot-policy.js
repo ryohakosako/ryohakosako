@@ -1,7 +1,7 @@
 // Shared by the local editor, the capture worker and the daily Pages build.
 globalThis.portalShots=(()=>{
  const base='https://ryohakosako.github.io/ryohakosako/'
- const restricted=/(^|\.)(x\.com|twitter\.com|t\.co|youtube\.com|youtube-nocookie\.com|youtu\.be|twitch\.tv|note\.com|note\.mu|facebook\.com|instagram\.com|threads\.net|threads\.com|tiktok\.com|fanbox\.cc|pixiv\.net|bsky\.app|patreon\.com|buymeacoffee\.com|ko-fi\.com|linkedin\.com|reddit\.com|discord\.com|stripe\.com|paypal\.com)$/i
+ const restricted=/(^|\.)(x\.com|twitter\.com|t\.co|youtube\.com|youtube-nocookie\.com|youtu\.be|twitch\.tv|note\.com|note\.mu|facebook\.com|instagram\.com|threads\.net|threads\.com|tiktok\.com|fanbox\.cc|pixiv\.net|bsky\.app|misskey\.io|wick-sns\.com|deviantart\.com|patreon\.com|buymeacoffee\.com|ko-fi\.com|linkedin\.com|reddit\.com|discord\.com|stripe\.com|paypal\.com)$/i
  function policy(link){
   try{
    const u=new URL(link)

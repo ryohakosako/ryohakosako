@@ -23,9 +23,10 @@ function playwright(){
 // Fetch resources with a pinned public IPv4. Never forward cookies or credentials.
 function resource(u,address,hops=0){
  return new Promise((resolve,reject)=>{
+  const large=u.hostname==='ryohakosako.github.io'&&/\.(wasm|pck)$/.test(u.pathname)
   const r=get(u,{agent:false,family:4,lookup:(_,opts,cb)=>cb(null,address,4),
    headers:{'User-Agent':'ryohakosako-portal-preview/1.0','Accept-Encoding':'identity'},
-   signal:AbortSignal.timeout(14000)},res=>{
+   signal:AbortSignal.timeout(large?60000:14000)},res=>{
    const status=res.statusCode
    if(status>=300&&status<400){
     res.resume()
@@ -41,7 +42,7 @@ function resource(u,address,hops=0){
    res.on('error',reject)
    res.on('data',b=>{
     size+=b.length
-    if(size>8000000)res.destroy(Error('resource too large'))
+    if(size>(large?64000000:8000000))res.destroy(Error('resource too large'))
     else chunks.push(b)
    })
    res.on('end',()=>resolve({status,contentType:res.headers['content-type']||'application/octet-stream',body:Buffer.concat(chunks)}))
@@ -75,7 +76,10 @@ export async function capture(link,approved){
   const res=await page.goto(link,{waitUntil:'domcontentloaded',timeout:22000})
   if(!res?.ok()||new URL(page.url()).origin!==target.origin)throw Error('リンク先を開けません')
   await page.waitForLoadState('networkidle',{timeout:4000}).catch(()=>{})
-  await page.waitForTimeout(700)
+  if(await page.locator('link[id="-gd-engine-icon"]').count()){
+   await page.locator('#status').waitFor({state:'detached',timeout:65000})
+  }
+  await page.waitForTimeout(900)
   if(new URL(page.url()).origin!==target.origin||/^(access denied|just a moment|403|404|page not found)/i.test(await page.title())||
      !await page.evaluate(()=>document.body.innerText.trim()||document.querySelector('img,canvas,svg')))throw Error('ページを確認できません')
   const png=await page.screenshot({animations:'disabled',timeout:8000})
