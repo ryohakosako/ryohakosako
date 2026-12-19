@@ -235,22 +235,20 @@ function orderedTags(){
  return [...counts.keys()].sort((a,b)=>(rank.get(a)??Infinity)-(rank.get(b)??Infinity)||
   counts.get(b)-counts.get(a)||a.localeCompare(b,'ja'))
 }
-const headerRow=$('header .wrap'),slot=$('#tabSlot'),tabs=$('#tagTabs'),menuButton=$('#menu')
-const controls=[...headerRow.children].filter(el=>el!==slot&&el!==menuButton)
+const layout=$('.layout'),slot=$('#sideSlot'),sideTags=$('#sideTags'),menuButton=$('#menu')
 function fitTags(){
- // Measure the full row without either navigation mode affecting the budget.
- const css=getComputedStyle(headerRow)
- const available=headerRow.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)
- const used=controls.reduce((sum,el)=>sum+el.getBoundingClientRect().width,0)
- const needed=used+controls.length*parseFloat(css.columnGap)+tabs.getBoundingClientRect().width
- const wide=css.flexWrap==='nowrap'&&needed<=available
+ // Reserve four 192px cards with their three 16px gaps beside the measured sidebar.
+ const css=getComputedStyle(layout)
+ const available=layout.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)
+ const wide=available>=sideTags.offsetWidth+parseFloat(css.columnGap)+4*192+3*16
  if(menuButton.hidden===wide)return
  menuButton.hidden=wide
  slot.classList.toggle('compact',!wide)
  if(wide&&drawer.open)drawer.close()
 }
-const headerObserver=new ResizeObserver(fitTags)
-for(const el of [headerRow,tabs,...controls])headerObserver.observe(el)
+const sidebarObserver=new ResizeObserver(fitTags)
+sidebarObserver.observe(layout)
+sidebarObserver.observe(sideTags)
 let lastTags=''
 function drawTags(){
  const html=['',...orderedTags()].map(t=>
@@ -258,7 +256,7 @@ function drawTags(){
   (t?'#'+esc(t):'すべての投稿')+'</button>').join('')
  if(lastTags===html)return
  lastTags=html
- $('#tagList').innerHTML=$('#tabLinks').innerHTML=html
+ $('#tagList').innerHTML=$('#sideLinks').innerHTML=html
  fitTags()
 }
 menuButton.onclick=()=>drawer.showModal()

@@ -3,7 +3,6 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 <header><div class="wrap"><button id="menu" aria-label="タグとメニュー" aria-haspopup="dialog">☰</button><a class="brand" href="./"><img src="logo.png" width="28" height="36" alt="">ryohakosako</a>
-<div id="tabSlot" class="compact"><nav id="tagTabs" aria-label="タグ"><div id="tabLinks"></div></nav></div>
 <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="q" placeholder="投稿・#タグを検索" type="search"></label>
 <span id="local"></span><span class="viewControls"><button id="theme" aria-label="テーマ切替">☾</button>
 <button id="toggleView" title="リストで表示" aria-label="リストで表示">
@@ -13,6 +12,6 @@
 </svg></button></span></div></header>
 <dialog id="drawer" aria-label="タグとメニュー"><div class="row"><h2>タグ</h2><button id="dismiss" aria-label="閉じる">×</button></div>
 <div id="tagList"></div></dialog>
-<div class="wrap layout"><main></main></div>
+<div class="wrap layout"><aside id="sideSlot" class="compact"><nav id="sideTags" aria-label="タグ"><div id="sideLinks"></div></nav></aside><main></main></div>
 <dialog id="zoom"></dialog><dialog id="editor"></dialog><div id="toast" role="status"></div>
 <script src="scripts/shot-policy.js"></script><script src="app.js"></script></html>

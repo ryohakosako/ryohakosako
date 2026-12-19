@@ -16,7 +16,7 @@ header .wrap{height:78px;gap:20px}
 .search input{border:none;background:none;width:100%;padding-left:0}
 #theme{font:22px/1 system-ui;padding:7px;width:38px}
 #theme{font-size:24px;display:grid;place-items:center;padding:5px}
-.layout{gap:4%;padding-top:34px;padding-bottom:80px}
+.layout{gap:24px;padding-top:34px;padding-bottom:80px}
 main{min-width:0;flex:1}
 .bar{margin:0 0 24px;gap:5px;flex-wrap:wrap}
 h1{font-size:24px;line-height:1.4;margin:0 auto 0 0}
@@ -50,10 +50,11 @@ header .wrap{height:68px;gap:16px}
 .brand img{object-fit:contain;flex:none}
 [data-theme=dark] .brand img{filter:brightness(0) invert(1)}
 .search{max-width:300px;margin:0}
-#tabSlot.compact{position:absolute;visibility:hidden;width:0;height:0;overflow:clip}
-#tagTabs,#tabLinks{display:flex;align-items:center;gap:3px;white-space:nowrap;width:max-content}
-#tagTabs button{padding:6px 9px;font-weight:500}
-#tagTabs .active,#tagList .active{background:var(--mint);color:var(--green)}
+#sideSlot{position:sticky;top:16px;align-self:flex-start;flex:none;max-height:calc(100dvh - 32px);overflow:auto;scrollbar-width:thin}
+#sideSlot.compact{position:absolute;visibility:hidden;width:0;height:0;overflow:clip}
+#sideTags{width:max-content;min-width:160px;padding-right:16px;white-space:nowrap}
+#sideTags button{display:block;width:100%;text-align:left;padding:8px 12px;font-weight:500}
+#sideTags .active,#tagList .active{background:var(--mint);color:var(--green)}
 header .wrap>*{flex-shrink:0}
 header .search{flex-shrink:1;min-width:0}
 header .search input{min-width:0}
