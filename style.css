@@ -50,6 +50,13 @@ header .wrap{height:68px;gap:16px}
 .brand img{object-fit:contain;flex:none}
 [data-theme=dark] .brand img{filter:brightness(0) invert(1)}
 .search{max-width:300px;margin:0}
+#tabSlot.compact{position:absolute;visibility:hidden;width:0;height:0;overflow:clip}
+#tagTabs,#tabLinks{display:flex;align-items:center;gap:3px;white-space:nowrap;width:max-content}
+#tagTabs button{padding:6px 9px;font-weight:500}
+#tagTabs .active,#tagList .active{background:var(--mint);color:var(--green)}
+header .wrap>*{flex-shrink:0}
+header .search{flex-shrink:1;min-width:0}
+header .search input{min-width:0}
 #menu{padding:6px;margin-left:-6px}
 #local{display:flex;align-items:center;gap:14px;font-weight:600;white-space:nowrap}
 #local .primary{padding:7px 12px;border:0;border-radius:9px}

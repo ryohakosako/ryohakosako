@@ -235,12 +235,33 @@ function orderedTags(){
  return [...counts.keys()].sort((a,b)=>(rank.get(a)??Infinity)-(rank.get(b)??Infinity)||
   counts.get(b)-counts.get(a)||a.localeCompare(b,'ja'))
 }
-function drawTags(){
- $('#tagList').innerHTML=`<button data-tag="">すべての投稿</button>`+orderedTags().map(t=>
- `<button data-tag="${esc(t)}" class="${t===tag?'active':''}">#${esc(t)}</button>
-`).join('')
+const headerRow=$('header .wrap'),slot=$('#tabSlot'),tabs=$('#tagTabs'),menuButton=$('#menu')
+const controls=[...headerRow.children].filter(el=>el!==slot&&el!==menuButton)
+function fitTags(){
+ // Measure the full row without either navigation mode affecting the budget.
+ const css=getComputedStyle(headerRow)
+ const available=headerRow.getBoundingClientRect().width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)
+ const used=controls.reduce((sum,el)=>sum+el.getBoundingClientRect().width,0)
+ const needed=used+controls.length*parseFloat(css.columnGap)+tabs.getBoundingClientRect().width
+ const wide=css.flexWrap==='nowrap'&&needed<=available
+ if(menuButton.hidden===wide)return
+ menuButton.hidden=wide
+ slot.classList.toggle('compact',!wide)
+ if(wide&&drawer.open)drawer.close()
 }
-$('#menu').onclick=()=>{drawTags();drawer.showModal()}
+const headerObserver=new ResizeObserver(fitTags)
+for(const el of [headerRow,tabs,...controls])headerObserver.observe(el)
+let lastTags=''
+function drawTags(){
+ const html=['',...orderedTags()].map(t=>
+  '<button data-tag="'+esc(t)+'"'+(t===tag?' class="active" aria-current="page"':'')+'>'+
+  (t?'#'+esc(t):'すべての投稿')+'</button>').join('')
+ if(lastTags===html)return
+ lastTags=html
+ $('#tagList').innerHTML=$('#tabLinks').innerHTML=html
+ fitTags()
+}
+menuButton.onclick=()=>drawer.showModal()
 $('#dismiss').onclick=()=>drawer.close()
 drawer.onclick=e=>{if(e.target.closest('a')||e.clientX>drawer.getBoundingClientRect().right)drawer.close()}
 $('#toggleView').onclick=e=>{
@@ -255,6 +276,7 @@ function render(){
  const posts=data.posts
  const current=currentPost()
  tag=new URLSearchParams(location.search).get('tag')||''
+ drawTags()
  if(current){
  const related=posts.filter(p=>p!==current&&allTags(p).some(t=>allTags(current).includes(t))).slice(0,3)
  main.innerHTML=`<a data-route href="${tagPath(previousTag)}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">${data.pending.includes(current.id)?"未送信・":""}編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
