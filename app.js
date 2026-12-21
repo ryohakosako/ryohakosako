@@ -95,9 +95,9 @@ const shotRecords=new Map()
 const localPortal=['127.0.0.1','localhost'].includes(location.hostname)
 function shotFor(p){
  const link=p.links?.[0]
- if(!link||!portalShots.allowed(link)||portalShots.manual(p))return
+ if(!portalShots.automatic(p))return
  const live=shotRecords.get(p.id)
- if(live?.url===link&&(!p.shot||Date.parse(live.at)>=Date.parse(p.shot.at))){
+ if(portalShots.matches(p,live)&&(!p.shot||Date.parse(live.at)>=Date.parse(p.shot.at))){
   return {...live,src:(localPortal?portalShots.base:'')+'shots/'+live.hash+'.webp'}
  }
  if(p.shot)return {...p.shot,src:localPortal?pic(p.shot.id,true):'shots/'+p.shot.hash+'.webp'}
@@ -117,9 +117,12 @@ async function loadShots(){
 loadShots()
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShots()})
 function thumbnail(p){
+ const mode=portalShots.mode(p)
+ if(mode==='none')return ''
+ if(mode==='auto')return shotFor(p)?.src||''
  const first=bodyParts(p).find(x=>typeof x!=='string'||x.trim())
  if(p.manualCover&&p.images?.[p.cover])return pic(p.images[p.cover],true)
- if(!first||typeof first==='string')return shotFor(p)?.src||''
+ if(!first||typeof first==='string')return ''
  return first.remote||pic(first.value,true)
 }
 function appUrls(p){
@@ -193,16 +196,19 @@ function cards(posts){
  const external=!!url(p.links[0])
  const href=external?url(p.links[0]):postPath(p.id)
  const visual=cover?`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(cover)}" alt="">`:''
- const excerpt=plainBody(p).replace(/^```\w*\s*/,'').slice(0,110)
+ const labels=allTags(p)
+ const summary=plainBody(p).replace(/(?:^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu,(m,t)=>labels.includes(t)?'':m).trim()
+ const heading=(p.title||kind(p)==='app')?appName(p):summary.slice(0,42)||p.links[0]||'画像'
+ const excerpt=summary.replace(/^```\w*\s*/,'').slice(0,110)
  return `<div class="card" data-id="${p.id}">
  <a class="face" href="${href}" ${external?'target="_blank" rel="noopener noreferrer"':'data-route'}>
- ${visual}<div class="content"><h2>${esc(appName(p))}</h2>
+ ${visual}<div class="content"><h2>${esc(heading)}</h2>
  ${!visual&&p.title?'<p>'+esc(excerpt)+'</p>':''}</div>
  ${p.pin?'<span class="pin" aria-label="固定" title="固定"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 2h12v2l-2 1v6l3 3v2h-6l-1 7-1-7H5v-2l3-3V5L6 4z"/></svg></span>':''}</a>
  <footer>
  ${external?`<a class="details" data-route href="${postPath(p.id)}" title="投稿の詳細" aria-label="${esc(appName(p))}の詳細">ⓘ</a>`:''}
  ${admin?`<button data-edit="${p.id}">${data.pending.includes(p.id)?'未送信・':""}${p.status==='public'?'編集':p.status==='draft'?'下書き':'非公開'}</button>`:''}
- ${versionLink(p)||(!external?tags(p):'')}</footer></div>`
+ ${versionLink(p)}</footer></div>`
  }).join('')}</div>`
 }
 const rootPath=location.pathname
@@ -283,7 +289,7 @@ function render(){
  previousTag=tag
  const words=q.value.trim().normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
  const filtered=posts.filter(p=>{
-  if(status==='missingShot'?(!p.links[0]||thumbnail(p)):status&&status!==p.status)return false
+  if(status==='missingShot'?(!p.links[0]||p.thumbnailMode==='none'||thumbnail(p)):status&&status!==p.status)return false
   const tags=allTags(p)
   if(tag&&!tags.includes(tag))return false
   if(!words.length)return true

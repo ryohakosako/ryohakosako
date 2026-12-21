@@ -87,11 +87,14 @@ def build(root, entries):
     write('app.js', app.encode())
 
     data = json.loads(read('posts.json'))
-    fields = 'id art title body tags links images cover date created updated status pin kind pinOrder manualCover versionUrl changelogUrl shotDays shot'.split()
+    fields = 'id art title body tags links images cover date created updated status pin kind pinOrder manualCover versionUrl changelogUrl shotDays shot thumbnailMode shotKey'.split()
     posts = []
     for p in data['posts']:
         if p.get('status') != 'public':
             raise ValueError('Non-public record in public input')
+        if p.get('thumbnailMode') in ('none', 'body'):
+            p.pop('shot', None)
+            p.pop('shotKey', None)
         if p.get('shot') and not re.fullmatch(r'[a-f0-9-]{36}', p['shot']['id']):
             raise ValueError('Invalid thumbnail ID')
         posts.append({k: p[k] for k in fields if k in p})

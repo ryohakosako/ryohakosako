@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import {capture,digest} from './capture.mjs'
 import {pathToFileURL} from 'node:url'
-const {base,manual,allowed,interval,next}=portalShots
+const {base,automatic,matches,interval,next}=portalShots
 // This first-run WebP contains only the Godot startup logo, not the app.
 const splashHash='a4a32a95180b5ae9b889de3a22f45bf2e1fc1599fb4e8cfb7b8011d623f30df2'
 const validHash=h=>/^[a-f0-9]{64}$/.test(h)
@@ -16,11 +16,11 @@ export async function refresh(posts,old,{daily=false,now=new Date(),shoot=captur
  const plan=[]
  for(const p of posts){
   const url=p.links[0]
-  if(p.status!=='public'||!url||manual(p)||!allowed(url))continue
+  if(p.status!=='public'||!automatic(p))continue
   const days=interval(p.shotDays)
   const last=previous.get(p.id)
   const seed=p.shot
-  const usePrevious=last?.url===url&&validHash(last.hash)&&(!seed||Date.parse(last.at)>=Date.parse(seed.at))
+  const usePrevious=matches(p,last)&&validHash(last.hash)&&(!seed||Date.parse(last.at)>=Date.parse(seed.at))
   const current=usePrevious?last:seed
   const due=!current||!!(days&&(current.hash===splashHash||daily&&next(current.at,days)<=now))
   plan.push({p,url,current,usePrevious,due})
@@ -52,7 +52,7 @@ export async function refresh(posts,old,{daily=false,now=new Date(),shoot=captur
   if(!bytes)continue
   const hash=digest(bytes)
   await fs.writeFile(dir+'/'+hash+'.webp',bytes)
-  records.push({id:p.id,url,at,hash})
+  records.push({id:p.id,url,at,hash,shotKey:p.shotKey})
  }
  await fs.writeFile(root+'/shots.json',JSON.stringify(records))
  console.log('Captured',successes,'of',plan.filter(t=>t.due).length,'due;',records.length,'available')
