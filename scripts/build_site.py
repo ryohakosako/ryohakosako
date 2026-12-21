@@ -115,6 +115,10 @@ def build(root, entries):
             and isinstance(v, str) and v.startswith('https://ryohakosako.github.io/ryohaoc/')}
     if urls:
         payload['characterUrls'] = urls
+    texts = {k: v for k, v in data.get('characterTexts', {}).items()
+             if re.fullmatch(r'oc:[a-z][a-z0-9_-]{0,63}', k) and isinstance(v, str) and v.strip()}
+    if texts:
+        payload['characterTexts'] = texts
     write('posts.json', payload)
     write('app-info.json', {'name': re.search('<title>(.*?)</title>', index)[1]})
     write('version.json', {k: current[k] for k in ('version', 'updated', 'updatedAt', 'commit')})

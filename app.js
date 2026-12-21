@@ -143,7 +143,7 @@ async function metadata(address,redirect='follow'){
 }
 // Read-only cards live outside the post database and its publication queue.
 const ocBase='https://ryohakosako.github.io/ryohaoc/'
-let characters=[],loadingCharacters=false
+let characters=[],loadingCharacters=false,characterState='loading'
 function ocURL(value){
  if(typeof value!=='string'||!value.startsWith(ocBase))return
  try{
@@ -156,7 +156,13 @@ async function refreshCharacters(){
  loadingCharacters=true
  try{
   const rows=await metadata(ocBase+'cards.json','error')
-  if(!Array.isArray(rows))return
+  if(!Array.isArray(rows)){
+   if(characterState==='loading'){
+    characterState='error'
+    if(characterRoute())render()
+   }
+   return
+  }
   const next=new Map()
   for(const row of rows){
    const page=ocURL(row?.pageUrl),image=ocURL(row?.imageUrl)
@@ -168,9 +174,10 @@ async function refreshCharacters(){
     tags:['オリキャラ'],status:'public',date:row.updatedAt,body:'',images:[]})
   }
   const cards=[...next.values()]
-  if(JSON.stringify(cards)===JSON.stringify(characters))return
+  if(characterState==='ready'&&JSON.stringify(cards)===JSON.stringify(characters))return
+  characterState='ready'
   characters=cards
-  if(currentPost())drawTags()
+  if(currentPost()&&!characterRoute())drawTags()
   else render()
  }finally{loadingCharacters=false}
 }
@@ -226,12 +233,30 @@ function versionLink(p){
 function characterLink(p){
  return ocURL(data.characterUrls?.[p.id])?.href||p.links[0]
 }
+function appendCharacterText(root,text){
+ if(!text?.trim())return
+ const block=document.createElement('div')
+ block.className='characterText'
+ block.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0'
+ block.textContent=text
+ root.append(block)
+}
+function characterDetail(root,p,href=characterLink(p),text=data.characterTexts?.[p.id]){
+ root.insertAdjacentHTML('beforeend','<article><h1></h1>'+tags(p)+
+  '<section><img data-zoom referrerpolicy="no-referrer" src="'+esc(p.imageUrl)+'" alt=""></section>'+
+  '<a class="link" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(href)+' ↗</a>'+
+  '<small>キャラクターの更新日　'+date(p.date)+'</small></article>')
+ root.querySelector('article h1').textContent=p.title
+ root.querySelector('article img').alt=p.title
+ appendCharacterText(root.querySelector('article section'),text)
+}
 function cards(posts){
  return `<div class="cards ${list?'list':''}">${posts.map(p=>{
  if(kind(p)==='character')return '<div class="card" data-id="'+p.id+'">'+
   '<a class="face" href="'+esc(characterLink(p))+'" target="_blank" rel="noopener noreferrer">'+
   '<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(p.imageUrl)+'" alt="">'+
-  '<div class="content"><h2 data-character></h2></div></a></div>'
+  '<div class="content"><h2 data-character></h2></div></a>'+
+  '<footer><a class="details" data-route href="'+postPath(p.id)+'" title="キャラクターの詳細" aria-label="'+esc(p.title)+'の詳細">ⓘ</a></footer></div>'
  const cover=thumbnail(p)
  const external=!!url(p.links[0])
  const href=external?url(p.links[0]):postPath(p.id)
@@ -254,8 +279,10 @@ function cards(posts){
 const rootPath=location.pathname
 const postPath=id=>rootPath+'?post='+encodeURIComponent(id)
 const tagPath=name=>rootPath+(name?'?tag='+encodeURIComponent(name):'')
+const characterRoute=()=>new URLSearchParams(location.search).get('post')?.startsWith('oc:')
 const currentPost=()=>{
  const id=new URLSearchParams(location.search).get('post')
+ if(characterRoute())return characters.find(p=>p.id===id)
  return id?data.posts.find(p=>p.id===id):undefined
 }
 $('.brand').href=rootPath
@@ -321,6 +348,17 @@ function render(){
  const current=currentPost()
  tag=new URLSearchParams(location.search).get('tag')||''
  drawTags()
+ if(characterRoute()){
+  main.innerHTML='<a data-route href="'+tagPath(previousTag)+'">← 一覧へ</a>'
+  if(!current){
+   const message={loading:'読み込み中…',error:'キャラクター情報を取得できませんでした。',ready:'このキャラクターは現在公開されていません。'}
+   main.insertAdjacentHTML('beforeend','<p>'+message[characterState]+'</p>')
+   return
+  }
+  if(admin)main.insertAdjacentHTML('beforeend','<button data-oc-edit="'+current.id+'">'+(data.pending.includes(current.id)?'未送信・':'')+'編集</button>')
+  characterDetail(main,current)
+  return
+ }
  if(current){
  const related=posts.filter(p=>p!==current&&allTags(p).some(t=>allTags(current).includes(t))).slice(0,3)
  main.innerHTML=`<a data-route href="${tagPath(previousTag)}">← 一覧へ</a> ${admin?`<button data-edit="${current.id}">${data.pending.includes(current.id)?"未送信・":""}編集</button>`:''}${detail(current)}${related.length?'<h2>関連投稿</h2>'+cards(related):''}`
@@ -333,7 +371,7 @@ function render(){
   const tags=allTags(p)
   if(tag&&!tags.includes(tag))return false
   if(!words.length)return true
-  const text=[p.title,appName(p),p.body,...tags,...p.links,data.characterUrls?.[p.id]].join(' ').normalize('NFC').toLowerCase()
+  const text=[p.title,appName(p),p.body,...tags,...p.links,data.characterUrls?.[p.id],data.characterTexts?.[p.id]].join(' ').normalize('NFC').toLowerCase()
   return words.every(w=>/^[#＃]./.test(w)
    ?tags.some(t=>t.toLowerCase().startsWith(w.slice(1)))
    :text.includes(w))
@@ -353,13 +391,13 @@ function render(){
  for(const heading of main.querySelectorAll('[data-character]')){
   const card=heading.closest('.card')
   heading.textContent=names.get(card.dataset.id)
-  if(admin)card.insertAdjacentHTML('beforeend','<footer><button data-oc-edit="'+card.dataset.id+'">'+(data.pending.includes(card.dataset.id)?'未送信・':'')+'編集</button></footer>')
+  if(admin)card.querySelector('footer').insertAdjacentHTML('beforeend','<button data-oc-edit="'+card.dataset.id+'">'+(data.pending.includes(card.dataset.id)?'未送信・':'')+'編集</button>')
  }
  if(!tag&&!$('#status'))main.querySelector('.bar').remove()
  if(admin){$('#status').value=status;$('#status').onchange=e=>{status=e.target.value;render()}}
 }
 function home(){navigate(rootPath)}
-q.oninput=()=>{if(currentPost())navigate(tagPath(previousTag));else render()}
+q.oninput=()=>{if(characterRoute()||currentPost())navigate(tagPath(previousTag));else render()}
 function restoreRoute(){
  normalizeBookmark()
  if(data)render()
