@@ -104,7 +104,20 @@ async function resolvePublic(hostname){
  if(!publicAddress(address))throw Error('公開サイト以外は撮影できません')
  return address
 }
-export async function capture(link){
+export async function capture(link,seconds){
+ const waitMs=Math.round(portalShots.delay(seconds)*1000)
+ const controller=new AbortController()
+ let timer
+ const deadline=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{
+   controller.abort()
+   reject(Error('撮影がタイムアウトしました'))
+  },150000+waitMs)
+ })
+ try{return await Promise.race([capturePage(link,waitMs,controller.signal),deadline])}
+ finally{clearTimeout(timer)}
+}
+async function capturePage(link,waitMs,signal){
  if(!portalShots.allowed(link))throw Error('撮影対象外')
  const target=new URL(link)
  const address=await resolvePublic(target.hostname)
@@ -115,12 +128,16 @@ export async function capture(link){
  const permitted=u=>robotAllows(robots,u.pathname+u.search)
  if(!permitted(target))throw Error('自動取得対象外')
  // Pin DNS for the full lifetime of this browser and block other origins.
+ signal.throwIfAborted()
  const browser=await playwright().chromium.launch({
   ...(process.platform==='win32'?{channel:'msedge'}:{}),
   args:['--no-proxy-server','--disable-quic','--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
    '--host-resolver-rules=MAP * ~NOTFOUND']
  })
+ const stop=()=>browser.close().catch(()=>{})
+ signal.addEventListener('abort',stop,{once:true})
  try{
+  signal.throwIfAborted()
   const ctx=await browser.newContext({viewport:{width:800,height:800},locale:'ja-JP',timezoneId:'Asia/Tokyo',
    serviceWorkers:'block',acceptDownloads:false,reducedMotion:'reduce',colorScheme:'light'})
   await ctx.routeWebSocket('**/*',s=>s.close())
@@ -138,7 +155,7 @@ export async function capture(link){
   })
   const page=await ctx.newPage()
   page.setDefaultTimeout(12000)
-  const res=await page.goto(link,{waitUntil:'domcontentloaded',timeout:22000})
+  const res=await page.goto(link,{waitUntil:'load',timeout:30000})
   if(!res?.ok()||new URL(page.url()).origin!==target.origin)throw Error('リンク先を開けません')
   await page.waitForLoadState('networkidle',{timeout:4000}).catch(()=>{})
   if(await page.locator('link[id="-gd-engine-icon"]').count()){
@@ -147,7 +164,7 @@ export async function capture(link){
   if(target.hostname==='bsky.app'&&target.pathname.startsWith('/profile/')){
    await page.waitForFunction(()=>document.body.innerText.includes('@')&&document.body.innerText.length>30,null,{timeout:20000})
   }
-  await page.waitForTimeout(900)
+  if(waitMs)await page.waitForTimeout(waitMs)
   if(new URL(page.url()).origin!==target.origin||/^(access denied|just a moment|403|404|page not found)/i.test(await page.title())||
      !await page.evaluate(()=>document.body.innerText.trim()||document.querySelector('img,canvas,svg')))throw Error('ページを確認できません')
   const png=await page.screenshot({animations:'disabled',timeout:8000})
@@ -165,5 +182,5 @@ export async function capture(link){
   const bytes=Buffer.from(encoded,'base64')
   if(bytes.toString('ascii',8,12)!=='WEBP'||bytes.length>300000)throw Error('変換失敗')
   return bytes
- }finally{await browser.close()}
+ }finally{signal.removeEventListener('abort',stop);await browser.close()}
 }

@@ -117,11 +117,10 @@ async function loadShots(){
 loadShots()
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShots()})
 function thumbnail(p){
- const mode=portalShots.mode(p)
- if(mode==='none')return ''
- if(mode==='auto')return shotFor(p)?.src||''
+ if(p.thumbnailMode==='none')return ''
+ const shot=shotFor(p)
+ if(shot)return shot.src
  const first=bodyParts(p).find(x=>typeof x!=='string'||x.trim())
- if(p.manualCover&&p.images?.[p.cover])return pic(p.images[p.cover],true)
  if(!first||typeof first==='string')return ''
  return first.remote||pic(first.value,true)
 }

@@ -10,16 +10,12 @@ globalThis.portalShots=(()=>{
   }catch{return 'manual'}
  }
  function allowed(link){return policy(link)==='auto'}
- function manual(p){
-  if(p.manualCover||/^\s*!\[[^\]\n]*\]\((attachment:\d+|https?:\/\/[^\s<>"()]+)\)/i.test(p.body||''))return true
-  return (p.images||[]).some((_,i)=>!(p.body||'').includes('(attachment:'+(i+1)+')'))
- }
- // Keep the legacy body-first default until a mode is selected.
- function mode(p){
-  return p.thumbnailMode??(manual(p)||!allowed(p.links?.[0])?'body':'auto')
- }
- function automatic(p){return mode(p)==='auto'&&allowed(p.links?.[0])}
+ function automatic(p){return p.thumbnailMode!=='none'&&allowed(p.links?.[0])}
  function matches(p,row){return !!row&&row.url===p.links[0]&&row.shotKey===p.shotKey}
+ function delay(seconds=5){
+  if(!Number.isFinite(seconds)||seconds<0||seconds>120)throw Error('撮影待機時間は0〜120秒で入力してください')
+  return seconds
+ }
  function interval(n=3){
   if(!Number.isSafeInteger(n)||n<0||n>36500)throw Error('更新間隔は0〜36500の整数で指定してください')
   return n
@@ -30,5 +26,5 @@ globalThis.portalShots=(()=>{
   const day=Math.floor((Date.parse(at)+9*3600000)/86400000)
   return new Date((day+days)*86400000-(5*60+33)*60000)
  }
- return {base,policy,allowed,manual,mode,automatic,matches,interval,next}
+ return {base,policy,allowed,automatic,matches,delay,interval,next}
 })()

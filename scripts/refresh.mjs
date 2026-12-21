@@ -33,15 +33,17 @@ export async function refresh(posts,old,{daily=false,now=new Date(),shoot=captur
  for(const {p,url,current,usePrevious,due} of plan){
   let bytes,at=current?.at
   if(due){
-   if(!seen.has(url)){
+   const delay=portalShots.delay(p.shotDelay)
+   const key=JSON.stringify([url,delay])
+   if(!seen.has(key)){
     try{
-     const frame=await shoot(url)
+     const frame=await shoot(url,delay)
      if(digest(frame)===splashHash)throw Error('Splash screen')
-     seen.set(url,frame)
+     seen.set(key,frame)
     }
-    catch{console.warn('Capture failed for post',p.id);seen.set(url,null)}
+    catch{console.warn('Capture failed for post',p.id);seen.set(key,null)}
    }
-   bytes=seen.get(url)
+   bytes=seen.get(key)
    if(bytes){at=now.toISOString();successes++}
   }
   if(!bytes&&current){
