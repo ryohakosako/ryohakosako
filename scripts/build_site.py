@@ -109,7 +109,13 @@ def build(root, entries):
                 write(name, raw)
     visible = {t for p in posts for t in p.get('tags', [])}
     order = [t for t in data.get('tagOrder', []) if t in visible]
-    write('posts.json', dict(posts=posts, tagOrder=order) if order else dict(posts=posts))
+    payload = dict(posts=posts, tagOrder=order) if order else dict(posts=posts)
+    urls = {k: v for k, v in data.get('characterUrls', {}).items()
+            if re.fullmatch(r'oc:[a-z][a-z0-9_-]{0,63}', k)
+            and isinstance(v, str) and v.startswith('https://ryohakosako.github.io/ryohaoc/')}
+    if urls:
+        payload['characterUrls'] = urls
+    write('posts.json', payload)
     write('app-info.json', {'name': re.search('<title>(.*?)</title>', index)[1]})
     write('version.json', {k: current[k] for k in ('version', 'updated', 'updatedAt', 'commit')})
     write('changelog.json', entries)

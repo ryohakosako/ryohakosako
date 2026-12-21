@@ -132,14 +132,47 @@ function appUrls(p){
   return {version:p.versionUrl||new URL('version.json',base).href,history:p.changelogUrl||new URL('changelog/',base).href}
  }catch{return {}}
 }
-async function metadata(address){
+async function metadata(address,redirect='follow'){
  if(!address||!url(address))return
  try{
   const request=new URL(address)
   request.searchParams.set('_portal',String(Date.now()))
-  const response=await fetch(request,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6500)})
+  const response=await fetch(request,{cache:'no-store',redirect,credentials:'omit',signal:AbortSignal.timeout(6500)})
   if(response.ok)return await response.json()
  }catch{}
+}
+// Read-only cards live outside the post database and its publication queue.
+const ocBase='https://ryohakosako.github.io/ryohaoc/'
+let characters=[],loadingCharacters=false
+function ocURL(value){
+ if(typeof value!=='string'||!value.startsWith(ocBase))return
+ try{
+  const u=new URL(value)
+  if(u.href.startsWith(ocBase)&&!/%(?:2f|5c|2e|25)/i.test(u.pathname))return u
+ }catch{}
+}
+async function refreshCharacters(){
+ if(loadingCharacters)return
+ loadingCharacters=true
+ try{
+  const rows=await metadata(ocBase+'cards.json','error')
+  if(!Array.isArray(rows))return
+  const next=new Map()
+  for(const row of rows){
+   const page=ocURL(row?.pageUrl),image=ocURL(row?.imageUrl)
+   if(!page||!image||typeof row.id!=='string'||!/^[a-z][a-z0-9_-]{0,63}$/.test(row.id)||
+      typeof row.name!=='string'||!row.name.trim()||!Number.isFinite(Date.parse(row.updatedAt)))continue
+   image.searchParams.set('_oc',row.updatedAt)
+   const id='oc:'+row.id
+   next.set(id,{id,kind:'character',title:row.name,links:[page.href],imageUrl:image.href,
+    tags:['オリキャラ'],status:'public',date:row.updatedAt,body:'',images:[]})
+  }
+  const cards=[...next.values()]
+  if(JSON.stringify(cards)===JSON.stringify(characters))return
+  characters=cards
+  if(currentPost())drawTags()
+  else render()
+ }finally{loadingCharacters=false}
 }
 let refreshing
 const refreshVisible=()=>{if(data&&!document.hidden)refreshApps()}
@@ -149,6 +182,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)refreshVisible()})
 window.addEventListener('online',refreshVisible)
 
 async function refreshApps(){
+ refreshCharacters()
  const snapshot=data
  if(refreshing===snapshot)return
  refreshing=snapshot
@@ -189,8 +223,15 @@ function versionLink(p){
  const updated=Number.isFinite(v.updated)?new Date(v.updated).toLocaleString('ja-JP'):v.day
  return `<a href="${url(v.history)}" target="_blank" rel="noopener noreferrer" class="version" title="更新履歴　${esc(updated)}">${esc(v.version)}</a>`
 }
+function characterLink(p){
+ return ocURL(data.characterUrls?.[p.id])?.href||p.links[0]
+}
 function cards(posts){
  return `<div class="cards ${list?'list':''}">${posts.map(p=>{
+ if(kind(p)==='character')return '<div class="card" data-id="'+p.id+'">'+
+  '<a class="face" href="'+esc(characterLink(p))+'" target="_blank" rel="noopener noreferrer">'+
+  '<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(p.imageUrl)+'" alt="">'+
+  '<div class="content"><h2 data-character></h2></div></a></div>'
  const cover=thumbnail(p)
  const external=!!url(p.links[0])
  const href=external?url(p.links[0]):postPath(p.id)
@@ -234,8 +275,8 @@ function navigate(path){
  if(data)render()
  scrollTo(0,0)
 }
-function orderedTags(){
- const counts=tagCounts(data.posts)
+function orderedTags(posts=data.posts){
+ const counts=tagCounts(posts)
  const rank=new Map((data.tagOrder||[]).map((t,i)=>[t,i]))
  return [...counts.keys()].sort((a,b)=>(rank.get(a)??Infinity)-(rank.get(b)??Infinity)||
   counts.get(b)-counts.get(a)||a.localeCompare(b,'ja'))
@@ -256,7 +297,7 @@ sidebarObserver.observe(layout)
 sidebarObserver.observe(sideTags)
 let lastTags=''
 function drawTags(){
- const html=['',...orderedTags()].map(t=>
+ const html=['',...orderedTags(data.posts.concat(characters))].map(t=>
   '<button data-tag="'+esc(t)+'"'+(t===tag?' class="active" aria-current="page"':'')+'>'+
   (t?'#'+esc(t):'すべての投稿')+'</button>').join('')
  if(lastTags===html)return
@@ -287,12 +328,12 @@ function render(){
  }
  previousTag=tag
  const words=q.value.trim().normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
- const filtered=posts.filter(p=>{
-  if(status==='missingShot'?(!p.links[0]||p.thumbnailMode==='none'||thumbnail(p)):status&&status!==p.status)return false
+ const filtered=posts.concat(characters).filter(p=>{
+  if(status==='missingShot'?(kind(p)==='character'||!p.links[0]||p.thumbnailMode==='none'||thumbnail(p)):status&&status!==p.status)return false
   const tags=allTags(p)
   if(tag&&!tags.includes(tag))return false
   if(!words.length)return true
-  const text=[p.title,appName(p),p.body,...tags,...p.links].join(' ').normalize('NFC').toLowerCase()
+  const text=[p.title,appName(p),p.body,...tags,...p.links,data.characterUrls?.[p.id]].join(' ').normalize('NFC').toLowerCase()
   return words.every(w=>/^[#＃]./.test(w)
    ?tags.some(t=>t.toLowerCase().startsWith(w.slice(1)))
    :text.includes(w))
@@ -308,6 +349,12 @@ function render(){
  main.innerHTML=`<div class="bar">${tag?'<h1>#'+esc(tag)+'</h1>':''}
  ${admin?'<select id="status"><option value="">全状態</option><option value="public">公開</option><option value="draft">下書き</option><option value="private">非公開</option><option value="missingShot">リンク画像なし</option></select>':''}
  </div>${filtered.length?cards(filtered):'<p>該当する投稿はありません。</p>'}`
+ const names=new Map(characters.map(p=>[p.id,p.title]))
+ for(const heading of main.querySelectorAll('[data-character]')){
+  const card=heading.closest('.card')
+  heading.textContent=names.get(card.dataset.id)
+  if(admin)card.insertAdjacentHTML('beforeend','<footer><button data-oc-edit="'+card.dataset.id+'">'+(data.pending.includes(card.dataset.id)?'未送信・':'')+'編集</button></footer>')
+ }
  if(!tag&&!$('#status'))main.querySelector('.bar').remove()
  if(admin){$('#status').value=status;$('#status').onchange=e=>{status=e.target.value;render()}}
 }
