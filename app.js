@@ -118,11 +118,9 @@ loadShots()
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadShots()})
 function thumbnail(p){
  if(p.thumbnailMode==='none')return ''
- const shot=shotFor(p)
- if(shot)return shot.src
  const first=bodyParts(p).find(x=>typeof x!=='string'||x.trim())
- if(!first||typeof first==='string')return ''
- return first.remote||pic(first.value,true)
+ if(first&&typeof first!=='string')return first.remote||pic(first.value,true)
+ return shotFor(p)?.src||''
 }
 function appUrls(p){
  if(kind(p)!=='app'||!url(p.links[0]))return {}
@@ -151,6 +149,53 @@ function ocURL(value){
   if(u.href.startsWith(ocBase)&&!/%(?:2f|5c|2e|25)/i.test(u.pathname))return u
  }catch{}
 }
+// cards.json currently omits the heading. Only read the canonical public profile,
+// never the optional destination edited in the portal.
+const headingCache=new Map()
+try{
+ for(const [key,value] of JSON.parse(sessionStorage.getItem('ocHeadings')||'[]')){
+  if(typeof value==='string'&&value.trim())headingCache.set(key,value)
+ }
+}catch{}
+function headingSource(page,updated){
+ const path=new URL(page)
+ if(!path.pathname.startsWith('/ryohaoc/char/'))return ''
+ if(!path.pathname.endsWith('/index.html'))path.pathname=path.pathname.replace(/\/?$/,'/index.html')
+ path.searchParams.set('_oc',updated)
+ return path.href
+}
+async function loadHeadings(items){
+ const queue=items.filter(p=>p.headingSource&&!headingCache.has(p.headingSource))
+ let changed=false
+ const worker=async()=>{
+  while(queue.length){
+   const p=queue.shift()
+   try{
+    const res=await fetch(p.headingSource,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6500)})
+    if(!res.ok)continue
+    const template=document.createElement('template')
+    template.innerHTML=await res.text()
+    const heading=template.content.querySelector('h1')?.textContent.trim()
+    if(!heading)continue
+    headingCache.set(p.headingSource,heading)
+    changed=true
+    p.title=heading
+    const card=main.querySelector('[data-id="'+p.id+'"]')
+    if(card){
+     card.querySelector('[data-character]').textContent=heading
+     card.querySelector('.details').setAttribute('aria-label',heading+'の詳細')
+    }
+    if(currentPost()?.id===p.id)main.querySelector('article h1').textContent=heading
+    if(admin)document.querySelectorAll('[data-oc-title="'+p.id+'"]').forEach(el=>el.value=heading)
+   }catch{/* Keep the character name and retry on the next feed refresh. */}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(4,queue.length)},worker))
+ const sources=new Set(items.map(p=>p.headingSource))
+ for(const key of headingCache.keys())if(!sources.has(key))headingCache.delete(key)
+ try{sessionStorage.setItem('ocHeadings',JSON.stringify([...headingCache]))}catch{}
+ return changed
+}
 async function refreshCharacters(){
  if(loadingCharacters)return
  loadingCharacters=true
@@ -170,15 +215,20 @@ async function refreshCharacters(){
       typeof row.name!=='string'||!row.name.trim()||!Number.isFinite(Date.parse(row.updatedAt)))continue
    image.searchParams.set('_oc',row.updatedAt)
    const id='oc:'+row.id
-   next.set(id,{id,kind:'character',title:row.name,links:[page.href],imageUrl:image.href,
+   const heading=typeof row.heading==='string'?row.heading.trim():''
+   const source=heading?'':headingSource(page,row.updatedAt)
+   next.set(id,{id,kind:'character',name:row.name,headingSource:source,title:heading||headingCache.get(source)||row.name,links:[page.href],imageUrl:image.href,
     tags:['オリキャラ'],status:'public',date:row.updatedAt,body:'',images:[]})
   }
   const cards=[...next.values()]
-  if(characterState==='ready'&&JSON.stringify(cards)===JSON.stringify(characters))return
-  characterState='ready'
-  characters=cards
-  if(currentPost()&&!characterRoute())drawTags()
-  else render()
+  if(characterState!=='ready'||JSON.stringify(cards)!==JSON.stringify(characters)){
+   characterState='ready'
+   characters=cards
+   if(currentPost()&&!characterRoute())drawTags()
+   else render()
+  }
+  const changed=await loadHeadings(characters)
+  if(changed&&q.value&&!currentPost())render()
  }finally{loadingCharacters=false}
 }
 let refreshing
@@ -371,7 +421,7 @@ function render(){
   const tags=allTags(p)
   if(tag&&!tags.includes(tag))return false
   if(!words.length)return true
-  const text=[p.title,appName(p),p.body,...tags,...p.links,data.characterUrls?.[p.id],data.characterTexts?.[p.id]].join(' ').normalize('NFC').toLowerCase()
+  const text=[p.title,p.name,appName(p),p.body,...tags,...p.links,data.characterUrls?.[p.id],data.characterTexts?.[p.id]].join(' ').normalize('NFC').toLowerCase()
   return words.every(w=>/^[#＃]./.test(w)
    ?tags.some(t=>t.toLowerCase().startsWith(w.slice(1)))
    :text.includes(w))
