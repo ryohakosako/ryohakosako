@@ -13,23 +13,57 @@ function theme(t){
 }
 theme(localStorage.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))
 $('#theme').onclick=()=>theme(localStorage.theme==='dark'?'light':'dark')
-function markdown(body,selected){
- return body.split('```').map((part,i)=>{
- if(i%2){
- const code=part.replace(/^[\w+#.-]*\r?\n/,'')
+// Reject raw HTML and restrict links to web URLs and portal routes.
+const md=markdownit({html:false,breaks:true,linkify:true})
+md.linkify.set({fuzzyLink:false,fuzzyEmail:false})
+const routePattern=/^(?:#|\?post=)([\w-]+)$/
+md.validateLink=s=>!!url(s)||routePattern.test(s)||/^attachment:\d+$/.test(s)
+md.renderer.rules.link_open=(tokens,i)=>{
+ const href=tokens[i].attrGet('href')
+ const local=href.match(routePattern)
+ if(local)return '<a data-route href="'+esc(postPath(local[1]))+'">'
+ return url(href)?'<a target="_blank" rel="noopener noreferrer" href="'+url(href)+'">':'<a>'
+}
+md.renderer.rules.image=(tokens,i,options,env)=>{
+ const token=tokens[i],src=token.attrGet('src')
+ const index=src.match(/^attachment:(\d+)$/)
+ const value=index&&env.images[Number(index[1])-1]
+ const safe=value?esc(pic(value)):url(src)
+ const width=env.widths[env.imageIndex++]
+ const style=Number.isFinite(width)&&width>=0.01&&width<100?' style="width:'+width+'%;height:auto;max-height:none;margin-inline:0"':''
+ if(!safe)return esc(token.content)
+ return '<img data-zoom referrerpolicy="no-referrer"'+style+' src="'+safe+'" alt="'+esc(token.content||env.title)+'">'
+}
+md.renderer.rules.fence=md.renderer.rules.code_block=(tokens,i)=>{
+ const code=tokens[i].content
  return '<pre><button data-copy>コピー</button><code>'+esc(code).replace(/("[^"\n]*"|'[^'\n]*'|\/\/[^\n]*|#[^\n]*)|\b(const|let|var|if|else|for|return|function|class|import|from|def|print|true|false|async|await|new|in|export|\d+)\b/g,(m,a)=>a?'<em>'+m+'</em>':'<b>'+m+'</b>')+'</code></pre>'
- }
- return part.split('\n').map(line=>{
- const img=line.trim().match(imageLine)
- if(img)return `<img data-zoom referrerpolicy="no-referrer" src="${url(img[2])}" alt="${esc(img[1])}">`
- let h=line.match(/^(#{1,4}) /)
- let txt=esc(line.slice(h?h[0].length:0)).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')
- txt=txt.replace(/\[([^\]]+)\]\((https?:\/\/[^\s<>"]+)\)|(https?:\/\/[^\s<>"]+)/gi,(_,label,a,b)=>`<a href="${a||b}" target="_blank" rel="noopener">${label||b}</a>`)
- txt=txt.replace(/<a .*?<\/a>|<code>.*?<\/code>|<[^>]+>|\[([^\]<>]+)\]\((?:#|\?post=)([a-zA-Z0-9_-]+)\)|(^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu,
-  (m,label,id,gap,t)=>id?`<a data-route href="${postPath(id)}">${label}</a>`:t&&selected.includes(t)?`${gap}<button class="tag" data-tag="${t}">#${t}</button>`:m)
- return h?'<h3>'+txt+'</h3>':'<div>'+(txt||'<br>')+'</div>'
- }).join('')
- }).join('')
+}
+md.renderer.rules.text=(tokens,i,options,env)=>{
+ const token=tokens[i],text=esc(token.content)
+ if(token.inLink)return text
+ const check=token.check===undefined?'':'<input type="checkbox" disabled'+(token.check?' checked':'')+'> '
+ return check+text.replace(/(^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu,(m,gap,t)=>
+  env.tags.includes(t)?gap+'<button class="tag" data-tag="'+t+'">#'+t+'</button>':m)
+}
+md.core.ruler.push('portal',state=>{
+ state.tokens.forEach((block,i)=>{
+  if(block.type!=='inline')return
+  let inLink=false
+  for(const token of block.children){
+   if(token.type==='link_open')inLink=true
+   if(token.type==='link_close')inLink=false
+   token.inLink=inLink
+  }
+  const first=block.children[0]
+  if(state.tokens[i-2]?.type==='list_item_open'&&first?.type==='text'&&/^\[[ xX]\](?:\s|$)/.test(first.content)){
+   first.check=first.content[1]!==' '
+   first.content=first.content.slice(3).trimStart()
+  }
+ })
+})
+function markdown(p){
+ const legacy=bodyParts(p).filter(item=>item.legacy).map(item=>'![](attachment:'+(item.i+1)+')\n').join('')
+ return md.render(legacy+(p.body||''),{images:p.images||[],widths:p.imageWidths||[],imageIndex:0,tags:allTags(p),title:p.title})
 }
 function meta(p){
  return `<small>${p.pin?'◆ ':''} ${p.date?date(p.date):''} ${admin?({draft:'下書き',private:'非公開',public:'公開'})[p.status]:''}</small>`
@@ -41,8 +75,7 @@ function appMeta(p){
 }
 function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
- <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item,allTags(p)):
-  `<img data-zoom referrerpolicy="no-referrer" ${item.width?'style="width:'+item.width+'%;height:auto;max-height:none;margin-inline:0"':''} src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
+ <section>${markdown(p)}</section>
  ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span></p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
@@ -67,25 +100,29 @@ function tagCounts(posts){
  return counts
 }
 const tags=p=>allTags(p).map(t=>`<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')
-const imageLine=/^!\[([^\]]*)\]\((https?:\/\/[^\s<>"()]+)\)\s*$/i
-// Markdown references are one-based and scoped to this post's images.
+// Keep image syntax within code examples literal in both editors.
+function* imageRefs(body){
+ const pattern=/^ {0,3}(```+|~~~+)[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*(?=\n|$)|(?![\s\S]))|(`+)[^\n]*?\2|!\[([^\]\n]*)\]\((attachment:\d+|https?:\/\/[^\s<>"()]+)\)/gim
+ for(const m of body.matchAll(pattern)){
+  if(m[4])yield {source:m[0],alt:m[3],address:m[4],index:m.index}
+ }
+}
 function bodyParts(p){
  const images=p.images||[], body=p.body||'', parts=[], used=new Set()
  let start=0
- for(const match of body.matchAll(/!\[([^\]\n]*)\]\((attachment:\d+|https?:\/\/[^\s<>"()]+)\)/gi)){
-  const [source,alt,address]=match
+ for(const match of imageRefs(body)){
+  const {source,alt,address}=match
   const local=address.startsWith('attachment:')
   const index=Number(address.slice('attachment:'.length))-1
   if(local&&!images[index])continue
-  if(!local&&body.slice(0,match.index).split('```').length%2===0)continue
   if(match.index>start)parts.push(body.slice(start,match.index))
-  if(local){parts.push({value:images[index]});used.add(index)}
+  if(local){parts.push({value:images[index],alt});used.add(index)}
   else parts.push({remote:address,source,alt})
   start=match.index+source.length
  }
  if(start<body.length)parts.push(body.slice(start))
  // Pre-inline posts displayed their attachments above the Markdown.
- const legacy=images.map((value,i)=>({value,i})).filter(x=>!used.has(x.i))
+ const legacy=images.map((value,i)=>({value,i,legacy:true})).filter(x=>!used.has(x.i))
  const result=[...legacy,...parts]
  let i=0
  for(const item of result)if(typeof item!=='string'){

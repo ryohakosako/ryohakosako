@@ -65,7 +65,7 @@ def build(root, entries):
             value = json.dumps(value, ensure_ascii=False, indent=2).encode()
         dest.write_bytes(value)
 
-    for name in ['scripts/shot-policy.js', 'logo.png', 'favicon.png', 'style.css', 'changelog/index.html',
+    for name in ['scripts/markdown-it.min.js', 'scripts/shot-policy.js', 'logo.png', 'favicon.png', 'style.css', 'changelog/index.html',
                  'changelog/script.js', 'changelog/style.css']:
         content = read(name)
         if name == 'changelog/index.html':
