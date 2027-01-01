@@ -156,6 +156,10 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 :is(article section,#body) th,:is(article section,#body) td{border:1px solid var(--line);padding:9px 14px;max-width:36em;overflow-wrap:anywhere;text-align:left;vertical-align:top}
 :is(article section,#body) th,:is(article section,#body) tbody tr:nth-child(even){background:var(--bg)}
 :is(article section,#body) th{font-weight:600}
+/* Explicit source gaps supply vertical space, including around block images. */
+article .markdown-body :is(p,ol,ul,blockquote,pre,h1,h2,h3,h4,h5,h6,img,.table-scroll){margin-block:0}
+.markdown-body :is(img + br,br:has(+ img)){display:none}
+.source-gap{pointer-events:none}
 article section blockquote{border-left:3px solid var(--green);padding-left:1em;margin-inline:0;color:var(--muted)}
 article section hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
 article section li:has(> input[type=checkbox]){list-style:none}

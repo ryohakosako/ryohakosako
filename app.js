@@ -63,7 +63,7 @@ md.core.ruler.push('portal',state=>{
 })
 // Portal posts often put a table between list prose and its continuation
 // without blank lines. Only adjust the renderer input, never the stored text.
-function tableBoundaries(body,onTable){
+function tableBoundaries(body,onTable,synthetic){
  if(!body.includes('|'))return body
  const lines=body.replace(/\r\n?/g,'\n').split('\n')
  const output=[]
@@ -89,22 +89,51 @@ function tableBoundaries(body,onTable){
    output.push(line)
    continue
   }
-  if(output.at(-1)?.trim())output.push('')
+  if(output.at(-1)?.trim()){synthetic?.add(output.length);output.push('')}
   const firstLine=i
   const indent=line.match(/^ */)[0]
   output.push(line,indent+'|'+alignment.join('|')+'|')
   i++
   while(lines[i+1]?.includes('|')&&!/^ {0,3}(?:`{3,}|~{3,})/.test(lines[i+1]))output.push(lines[++i])
   onTable?.(firstLine,i)
-  if(lines[i+1]?.trim())output.push('')
+  if(lines[i+1]?.trim()){synthetic?.add(output.length);output.push('')}
  }
  return output.join('\n')
 }
 md.renderer.rules.table_open=()=>'<div class="table-scroll" role="region" aria-label="表" tabindex="0"><table>'
 md.renderer.rules.table_close=()=>'</table></div>\n'
+// Markdown normally collapses consecutive blank lines. Restore only
+// source gaps, not the parser-only separators around portal tables.
+md.core.ruler.push('source_spacing',state=>{
+ const synthetic=state.env.synthetic
+ if(!synthetic)return
+ const lines=state.src.split('\n'),out=[]
+ let lastStart=-1
+ for(const token of state.tokens){
+  if(token.map&&token.type!=='inline'&&token.map[0]>lastStart){
+   lastStart=token.map[0]
+   let count=0
+   for(let i=lastStart-1;i>=0&&!lines[i].trim();i--){
+    if(!synthetic.has(i))count++
+   }
+   if(count){
+    if(token.type==='list_item_open')token.attrSet('style','padding-top:'+count+'lh')
+    else{
+     const gap=new state.Token('source_gap','',0)
+     gap.meta=count
+     out.push(gap)
+    }
+   }
+  }
+  out.push(token)
+ }
+ state.tokens=out
+})
+md.renderer.rules.source_gap=(tokens,i)=>'<div aria-hidden="true" class="source-gap" style="height:'+tokens[i].meta+'lh"></div>'
 function markdown(p){
  const legacy=bodyParts(p).filter(item=>item.legacy).map(item=>'![](attachment:'+(item.i+1)+')\n').join('')
- return md.render(tableBoundaries(legacy+(p.body||'')),{images:p.images||[],widths:p.imageWidths||[],imageIndex:0,tags:allTags(p),title:p.title})
+ const synthetic=new Set()
+ return md.render(tableBoundaries(legacy+(p.body||''),null,synthetic),{synthetic,images:p.images||[],widths:p.imageWidths||[],imageIndex:0,tags:allTags(p),title:p.title})
 }
 function meta(p){
  return `<small>${p.pin?'◆ ':''} ${p.date?date(p.date):''} ${admin?({draft:'下書き',private:'非公開',public:'公開'})[p.status]:''}</small>`
@@ -116,7 +145,7 @@ function appMeta(p){
 }
 function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
- <section>${markdown(p)}</section>
+ <section class="markdown-body">${markdown(p)}</section>
  ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span></p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
@@ -129,11 +158,6 @@ const info=new Map()
 const kind=p=>p.kind||'post'
 const appName=p=>kind(p)==='app'&&info.get(p.id)?.name||title(p)
 const cleanTags=items=>[...new Set(items.filter(Boolean).map(t=>t.trim().replace(/^[#＃]+/, '').trim().normalize('NFC')).filter(Boolean))]
-function inlineTags(p){
- const plain=plainBody(p).replace(/```[\s\S]*?(?:```|$)|`[^`]*`/g,' ')
- const inline=Array.from(plain.matchAll(/(?:^|\s)[#＃]([\p{L}\p{N}_ー-]+)/gu),m=>m[1])
- return cleanTags(inline)
-}
 const allTags=p=>cleanTags(p.tags)
 function tagCounts(posts){
  const counts=new Map()
