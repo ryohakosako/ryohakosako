@@ -63,7 +63,7 @@ md.core.ruler.push('portal',state=>{
 })
 // Portal posts often put a table between list prose and its continuation
 // without blank lines. Only adjust the renderer input, never the stored text.
-function tableBoundaries(body){
+function tableBoundaries(body,onTable){
  if(!body.includes('|'))return body
  const lines=body.replace(/\r\n?/g,'\n').split('\n')
  const output=[]
@@ -90,10 +90,12 @@ function tableBoundaries(body){
    continue
   }
   if(output.at(-1)?.trim())output.push('')
+  const firstLine=i
   const indent=line.match(/^ */)[0]
   output.push(line,indent+'|'+alignment.join('|')+'|')
   i++
   while(lines[i+1]?.includes('|')&&!/^ {0,3}(?:`{3,}|~{3,})/.test(lines[i+1]))output.push(lines[++i])
+  onTable?.(firstLine,i)
   if(lines[i+1]?.trim())output.push('')
  }
  return output.join('\n')

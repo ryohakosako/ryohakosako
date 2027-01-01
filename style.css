@@ -150,12 +150,12 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 #sourceBody{margin:0;border:0;border-radius:0;padding:14px;min-height:190px;max-height:60dvh;font:15px/1.7 Consolas,monospace;tab-size:2;outline:none}
 #sourceBody[hidden],#body[hidden]{display:none}
 #sourceWarning:not([hidden]){display:block;padding:8px 14px;color:var(--green)}
-article .table-scroll{max-width:100%;overflow-x:auto;margin:1em 0;overscroll-behavior-inline:contain}
-article .table-scroll:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-article section table{border-collapse:collapse;width:max-content;min-width:100%;line-height:1.6}
-article section th,article section td{border:1px solid var(--line);padding:9px 14px;max-width:36em;overflow-wrap:anywhere;text-align:left;vertical-align:top}
-article section th,article section tbody tr:nth-child(even){background:var(--bg)}
-article section th{font-weight:600}
+:is(article,#body) .table-scroll{max-width:100%;overflow-x:auto;margin:1em 0;overscroll-behavior-inline:contain}
+:is(article,#body) .table-scroll:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+:is(article section,#body) table{border-collapse:collapse;width:max-content;min-width:100%;line-height:1.6}
+:is(article section,#body) th,:is(article section,#body) td{border:1px solid var(--line);padding:9px 14px;max-width:36em;overflow-wrap:anywhere;text-align:left;vertical-align:top}
+:is(article section,#body) th,:is(article section,#body) tbody tr:nth-child(even){background:var(--bg)}
+:is(article section,#body) th{font-weight:600}
 article section blockquote{border-left:3px solid var(--green);padding-left:1em;margin-inline:0;color:var(--muted)}
 article section hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
 article section li:has(> input[type=checkbox]){list-style:none}
@@ -164,6 +164,9 @@ article section :not(pre)>code{background:var(--bg);padding:.1em .35em;border-ra
 #body{padding:14px;min-height:190px;max-height:46dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;outline:0;font-size:16px;line-height:1.7}
 #body.empty::before{content:attr(data-placeholder);position:absolute;color:var(--muted);pointer-events:none;max-width:75%;font-size:14px}
 #body{cursor:text}
+#body .table-scroll{white-space:normal;cursor:default;margin:.5em 0}
+#body .table-scroll img{max-width:12em;height:auto}
+#body .table-scroll :is(a,button){pointer-events:none}
 .tools{display:flex;align-items:center;gap:8px;padding:4px 10px;background:var(--bg)}
 #drop{color:var(--green);font-weight:600;padding:7px}
 .memoImage {display:block; white-space:normal; max-width:100%; cursor:default; user-select:none}
