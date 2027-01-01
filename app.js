@@ -61,9 +61,48 @@ md.core.ruler.push('portal',state=>{
   }
  })
 })
+// Portal posts often put a table between list prose and its continuation
+// without blank lines. Only adjust the renderer input, never the stored text.
+function tableBoundaries(body){
+ if(!body.includes('|'))return body
+ const lines=body.replace(/\r\n?/g,'\n').split('\n')
+ const output=[]
+ let fence=''
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i]
+  const marker=line.match(/^ {0,3}(`{3,}|~{3,})/)
+  if(marker||fence){
+   if(!fence)fence=marker[1]
+   else if(marker?.[1].startsWith(fence)&&line.trim()===marker[1])fence=''
+   output.push(line)
+   continue
+  }
+  const separator=lines[i+1]
+  if(!line.includes('|')||!separator?.includes('|')||/^(?: {4}|\t| *>)/.test(line)){
+   output.push(line)
+   continue
+  }
+  const cells=row=>row.trim().replace(/^\||\|$/g,'').split('|')
+  const alignment=cells(separator).map(s=>s.trim())
+  if(!alignment.every(s=>/^:?-+:?$/.test(s))||
+     cells(line.replace(/\\\|/g,'_')).length!==alignment.length){
+   output.push(line)
+   continue
+  }
+  if(output.at(-1)?.trim())output.push('')
+  const indent=line.match(/^ */)[0]
+  output.push(line,indent+'|'+alignment.join('|')+'|')
+  i++
+  while(lines[i+1]?.includes('|')&&!/^ {0,3}(?:`{3,}|~{3,})/.test(lines[i+1]))output.push(lines[++i])
+  if(lines[i+1]?.trim())output.push('')
+ }
+ return output.join('\n')
+}
+md.renderer.rules.table_open=()=>'<div class="table-scroll" role="region" aria-label="表" tabindex="0"><table>'
+md.renderer.rules.table_close=()=>'</table></div>\n'
 function markdown(p){
  const legacy=bodyParts(p).filter(item=>item.legacy).map(item=>'![](attachment:'+(item.i+1)+')\n').join('')
- return md.render(legacy+(p.body||''),{images:p.images||[],widths:p.imageWidths||[],imageIndex:0,tags:allTags(p),title:p.title})
+ return md.render(tableBoundaries(legacy+(p.body||'')),{images:p.images||[],widths:p.imageWidths||[],imageIndex:0,tags:allTags(p),title:p.title})
 }
 function meta(p){
  return `<small>${p.pin?'◆ ':''} ${p.date?date(p.date):''} ${admin?({draft:'下書き',private:'非公開',public:'公開'})[p.status]:''}</small>`

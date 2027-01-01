@@ -150,9 +150,12 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 #sourceBody{margin:0;border:0;border-radius:0;padding:14px;min-height:190px;max-height:60dvh;font:15px/1.7 Consolas,monospace;tab-size:2;outline:none}
 #sourceBody[hidden],#body[hidden]{display:none}
 #sourceWarning:not([hidden]){display:block;padding:8px 14px;color:var(--green)}
-article section table{display:block;overflow:auto;border-collapse:collapse}
-article section th,article section td{border:1px solid var(--line);padding:5px 12px}
-article section th,article section tr:nth-child(even){background:var(--bg)}
+article .table-scroll{max-width:100%;overflow-x:auto;margin:1em 0;overscroll-behavior-inline:contain}
+article .table-scroll:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+article section table{border-collapse:collapse;width:max-content;min-width:100%;line-height:1.6}
+article section th,article section td{border:1px solid var(--line);padding:9px 14px;max-width:36em;overflow-wrap:anywhere;text-align:left;vertical-align:top}
+article section th,article section tbody tr:nth-child(even){background:var(--bg)}
+article section th{font-weight:600}
 article section blockquote{border-left:3px solid var(--green);padding-left:1em;margin-inline:0;color:var(--muted)}
 article section hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
 article section li:has(> input[type=checkbox]){list-style:none}
