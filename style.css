@@ -147,16 +147,27 @@ header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:6px}
 .writer:focus-within{border-color:var(--green)}
 #body{padding:14px;min-height:190px;max-height:46dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;outline:0;font-size:16px;line-height:1.7}
 #body.empty::before{content:attr(data-placeholder);position:absolute;color:var(--muted);pointer-events:none;max-width:75%;font-size:14px}
-.image-insertion{position:fixed;pointer-events:none;z-index:20;background:var(--green);border-radius:3px;box-shadow:0 0 0 1px var(--paper)}
-.inline-image.chosen img{outline:3px solid var(--green);outline-offset:2px}
 #body{cursor:text}
 .tools{display:flex;align-items:center;gap:8px;padding:4px 10px;background:var(--bg)}
 #drop{color:var(--green);font-weight:600;padding:7px}
-.inline-image{display:block;position:relative;cursor:grab;user-select:none;margin:6px auto;width:fit-content;max-width:100%}
-.inline-image img{display:block;max-width:100%;max-height:clamp(115px,18dvh,220px);border-radius:8px}
-.media-tools{position:absolute;right:5px;top:5px;display:flex;background:#101720cf;border-radius:8px}
-.media-tools button{color:white;padding:3px 9px;font-size:17px}
-.media-tools button:hover{background:#ffffff35}
+.memoImage {display:block; white-space:normal; max-width:100%; cursor:default; user-select:none}
+#body br[data-gap]:not(.active){display:none}
+.memoImage { margin: 8px 0; }
+.memoImageFrame { display: block; position: relative; max-width: 100%; }
+.memoImageFrame > img { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 4px; cursor: grab; }
+.memoImage.is-selected .memoImageFrame { outline: 2px solid #8cc7ff; outline-offset: 2px; }
+.memoResizeHandle { display: none; position: absolute; width: 11px; height: 11px; background: #8cc7ff; border: 1px solid #17232e; border-radius: 2px; touch-action: none; user-select: none; z-index: 2; }
+.memoImage.is-selected .memoResizeHandle { display: block; }
+.memoResize-nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.memoResize-ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.memoResize-sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.memoResize-se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.memoDropIndicator { position: fixed; height: 3px; background: #68b9ff; box-shadow: 0 0 0 1px #11293b, 0 0 8px #68b9ff80; border-radius: 3px; z-index: 1100; pointer-events: none; }
+.memoDropIndicator::before { content: ''; position: absolute; left: -3px; top: -2px; width: 7px; height: 7px; border-radius: 50%; background: #68b9ff; }
+.memoDropIndicator[hidden] { display: none; }
+.memoImageMoving { opacity: .35; outline: 1px dashed #8cc7ff; cursor: grabbing; }
+.memoImageMoving .memoResizeHandle { display: none; }
+.memoDragGhost { position: fixed; left: -10000px; top: -10000px; height: auto; opacity: .85; pointer-events: none; border: 2px solid #8cc7ff; border-radius: 4px; }
 #appSettings{margin-bottom:8px}
 #fields{position:relative}
 

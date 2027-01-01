@@ -42,7 +42,7 @@ function appMeta(p){
 function detail(p){
  return `<article>${meta(p)}<h1>${esc(title(p))}</h1>${tags(p)}
  <section>${bodyParts(p).map(item=>typeof item==='string'?markdown(item,allTags(p)):
-  `<img data-zoom referrerpolicy="no-referrer" src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
+  `<img data-zoom referrerpolicy="no-referrer" ${item.width?'style="width:'+item.width+'%;height:auto;max-height:none;margin-inline:0"':''} src="${item.remote?url(item.remote):pic(item.value)}" alt="${esc(item.alt||p.title)}">`).join('')}</section>
  ${kind(p)==='app'?`<p><span id="appMeta">${appMeta(p)}</span></p>`:''}
  ${p.links.map(l=>{
  const id=l.match(/^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&]|$)/i)?.[1]
@@ -86,7 +86,13 @@ function bodyParts(p){
  if(start<body.length)parts.push(body.slice(start))
  // Pre-inline posts displayed their attachments above the Markdown.
  const legacy=images.map((value,i)=>({value,i})).filter(x=>!used.has(x.i))
- return [...legacy,...parts]
+ const result=[...legacy,...parts]
+ let i=0
+ for(const item of result)if(typeof item!=='string'){
+  const width=p.imageWidths?.[i++]
+  if(Number.isFinite(width)&&width>=0.01&&width<100)item.width=width
+ }
+ return result
 }
 function plainBody(p){
  return bodyParts(p).filter(x=>typeof x==='string').join('\n').trim()
